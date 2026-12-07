@@ -36,7 +36,7 @@ ROADMAP items are annotated "built, awaiting owner check" instead of ticked.
    Display 2 still ticking; exit → "resumed", clock correct.
 8. Tray → "Simulate battery saver (debug)" → clock drops seconds; untick → back.
 9. Idle CPU < 1% with desktop focused (hook on) and with another app focused.
-Log: `%LOCALAPPDATA%\Backdropackdrop.log` (look for "Mouse hook installed", "Foreground:", "Widgets loaded").
+Log: `%LOCALAPPDATA%\Backdrop\backdrop.log` (look for "Mouse hook installed", "Foreground:", "Widgets loaded").
 
 - Known limitations: first click that focuses the desktop isn't forwarded (second works);
   keyboard never forwarded (widget text entry → Settings); Explorer's rubber-band selection also
