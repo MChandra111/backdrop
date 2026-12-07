@@ -1,8 +1,11 @@
+using Microsoft.Web.WebView2.Core;
+using Windows.Win32;
+
 namespace Backdrop.Host;
 
 /// <summary>
-/// App lifetime without a main window: owns the tray icon, the Explorer-restart watcher and the
-/// wallpaper window. Application.Run(context) ends when ExitThread() is called (tray → Quit).
+/// App lifetime without a main window: owns the tray icon, config, the hidden message window and
+/// one wallpaper window per selected monitor. Application.Run(context) ends on ExitThread() (Quit).
 /// </summary>
 internal sealed class BackdropContext : ApplicationContext
 {
@@ -11,11 +14,24 @@ internal sealed class BackdropContext : ApplicationContext
     private const int MaxAttachAttempts = 20;
     private const int RetryIntervalMs = 500;
 
+    // Display changes arrive as bursts of messages (several WM_DISPLAYCHANGE + WM_SETTINGCHANGE per
+    // plug/unplug); wait for the burst to settle, then reconcile once.
+    private const int DisplayDebounceMs = 300;
+
     private readonly NotifyIcon _tray;
-    private readonly ShellWatcher _shell;
+    private readonly MessageWindow _messages;
     private readonly System.Windows.Forms.Timer _retryTimer;
+    private readonly System.Windows.Forms.Timer _displayTimer;
     private readonly SynchronizationContext _uiContext;
-    private WallpaperWindow? _wallpaper;
+    private readonly Dictionary<string, WallpaperWindow> _windows = new(StringComparer.OrdinalIgnoreCase);
+    private AppConfig _config;
+    private Task<CoreWebView2Environment>? _environment;
+    private DesktopTarget? _target;
+    private SettingsForm? _settings;
+    private string _lastLayoutSignature = "";
+    private string _pendingDisplayReason = "";
+    private bool _pendingForce;
+    private ParentWatcher? _parentWatcher;
     private int _attempts;
 
     public BackdropContext()
@@ -23,8 +39,12 @@ internal sealed class BackdropContext : ApplicationContext
         // Creating the first WinForms control installs WindowsFormsSynchronizationContext on this
         // thread; make sure it exists now so we can queue work back onto the UI thread later.
         _uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        _config = ConfigStore.Load();
+        Log.Info($"Config: mode={_config.Monitors.Mode}, selected={_config.Monitors.Selected.Count}, hotkey={_config.Hotkey}.");
 
         var menu = new ContextMenuStrip();
+        menu.Items.Add("Settings…", null, (_, _) => OpenSettings());
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Backdrop", null, (_, _) => ExitThread());
 
         // NotifyIcon re-adds itself when Explorer restarts (it handles TaskbarCreated internally).
@@ -35,6 +55,7 @@ internal sealed class BackdropContext : ApplicationContext
             ContextMenuStrip = menu,
             Visible = true,
         };
+        _tray.DoubleClick += (_, _) => OpenSettings();
 
         _retryTimer = new System.Windows.Forms.Timer { Interval = RetryIntervalMs };
         _retryTimer.Tick += (_, _) =>
@@ -43,8 +64,18 @@ internal sealed class BackdropContext : ApplicationContext
             TryAttachOnce();
         };
 
-        _shell = new ShellWatcher();
-        _shell.ExplorerRestarted += (_, _) =>
+        _displayTimer = new System.Windows.Forms.Timer { Interval = DisplayDebounceMs };
+        _displayTimer.Tick += (_, _) =>
+        {
+            _displayTimer.Stop();
+            bool force = _pendingForce;
+            _pendingForce = false;
+            Reconcile(force, _pendingDisplayReason);
+            _settings?.RefreshMonitors(Monitors.Enumerate());
+        };
+
+        _messages = new MessageWindow();
+        _messages.ExplorerRestarted += (_, _) =>
         {
             Log.Info("TaskbarCreated received (Explorer restarted); re-attach queued.");
             // Return from the broadcast immediately: Explorer is waiting on every top-level
@@ -52,34 +83,57 @@ internal sealed class BackdropContext : ApplicationContext
             // handler can stall. Post() runs StartAttach on our UI thread after we've replied.
             _uiContext.Post(_ => StartAttach(), null);
         };
+        // Same broadcast caveat as above: just (re)arm the debounce timer and return.
+        _messages.DisplayChanged += (_, reason) => ScheduleReconcile(reason, force: false);
+        _messages.HotkeyPressed += (_, _) => OpenSettings();
+        if (!_messages.TryRegisterHotkey(_config.Hotkey))
+        {
+            _tray.ShowBalloonTip(5000, "Backdrop",
+                $"The Settings hotkey {_config.Hotkey} is unavailable. Use the tray icon instead.", ToolTipIcon.Warning);
+        }
 
         StartAttach();
+    }
+
+    /// <summary>
+    /// One WebView2 environment (browser + GPU processes) shared by every wallpaper window; each
+    /// window only adds its own renderer. Created lazily on the UI thread (it's an STA COM object).
+    /// </summary>
+    private Task<CoreWebView2Environment> Environment()
+    {
+        if (_environment is null || _environment.IsFaulted)
+        {
+            // Explicit user-data folder: the default is next to the exe, which breaks if the app
+            // is ever installed under Program Files (not writable without admin).
+            string userData = Path.Combine(
+                System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "Backdrop", "WebView2");
+            _environment = CoreWebView2Environment.CreateAsync(browserExecutableFolder: null, userDataFolder: userData);
+        }
+
+        return _environment;
+    }
+
+    /// <summary>Debounced reconcile. force=true repositions windows even if the monitor layout is
+    /// unchanged (needed when only Explorer's parent window moved).</summary>
+    private void ScheduleReconcile(string reason, bool force)
+    {
+        _pendingDisplayReason = reason;
+        _pendingForce |= force;
+        _displayTimer.Stop();
+        _displayTimer.Start();
     }
 
     private void StartAttach()
     {
         _retryTimer.Stop();
         _attempts = 0;
+        _target = null;
+        _parentWatcher?.Dispose();
+        _parentWatcher = null;
 
-        // After an Explorer restart the old window's parent is gone (and with it, usually, our
-        // HWND). Throw the whole window away and build a fresh one rather than repairing it.
-        var old = _wallpaper;
-        _wallpaper = null;
-        if (old is not null)
-        {
-            try
-            {
-                old.Dispose();
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                // Expected after an Explorer crash/restart: the HWND tree (and WebView2's hosting
-                // window) was destroyed underneath us, so teardown can fail. The object is garbage
-                // either way; log it and carry on attaching a fresh window.
-                Log.Error("Disposing the orphaned wallpaper window failed (continuing)", ex);
-            }
-        }
-
+        // After an Explorer restart the old windows' parent is gone (and with it, usually, our
+        // HWNDs). Throw them all away and build fresh ones rather than repairing them.
+        DisposeAllWindows();
         TryAttachOnce();
     }
 
@@ -87,17 +141,19 @@ internal sealed class BackdropContext : ApplicationContext
     {
         _attempts++;
         var target = DesktopAttacher.FindTarget();
-        if (target is null && _attempts % 5 == 1)
-        {
-            Log.Info($"Desktop not ready yet (attempt {_attempts}).");
-        }
-
         if (target is { } t)
         {
-            Log.Info($"Attaching: layout={t.Layout}, parent=0x{(nint)t.Parent.Value:X} (attempt {_attempts}).");
-            _wallpaper = new WallpaperWindow(t);
-            _wallpaper.AttachAndShow();
+            Log.Info($"Desktop found: layout={t.Layout}, parent=0x{(nint)t.Parent.Value:X} (attempt {_attempts}).");
+            _target = t;
+            _parentWatcher = new ParentWatcher(t.Parent);
+            _parentWatcher.ParentMoved += (_, _) => ScheduleReconcile("parent moved/resized", force: true);
+            Reconcile(force: true, reason: "attach");
             return;
+        }
+
+        if (_attempts % 5 == 1)
+        {
+            Log.Info($"Desktop not ready yet (attempt {_attempts}).");
         }
 
         if (_attempts < MaxAttachAttempts)
@@ -110,13 +166,139 @@ internal sealed class BackdropContext : ApplicationContext
         }
     }
 
+    /// <summary>
+    /// Brings the set of wallpaper windows in line with (connected monitors ∩ config): removes
+    /// windows for deselected/unplugged monitors, repositions survivors, creates missing ones.
+    /// </summary>
+    private void Reconcile(bool force, string reason)
+    {
+        if (_target is not { } target)
+        {
+            return; // attach still pending; TryAttachOnce will reconcile when it succeeds
+        }
+
+        // Explorer can rebuild WorkerW on some display changes; a dead parent means start over.
+        if (!PInvoke.IsWindow(target.Parent))
+        {
+            Log.Info($"Desktop parent window is gone ({reason}); re-attaching.");
+            StartAttach();
+            return;
+        }
+
+        var monitors = Monitors.Enumerate();
+        // Cheap no-op for the many spurious WM_SETTINGCHANGEs: skip unless the layout really changed.
+        string signature = string.Join("|", monitors.Select(m => $"{m.Id}@{m.Bounds}@{m.Dpi}"));
+        if (!force && signature == _lastLayoutSignature)
+        {
+            return;
+        }
+
+        _lastLayoutSignature = signature;
+        Log.Info($"Reconcile ({reason}): {monitors.Count} monitor(s):" +
+                 string.Concat(monitors.Select(m => $"\n    {m.Describe()}  id={m.Id}")));
+
+        var desired = monitors.Where(_config.IsMonitorEnabled).ToDictionary(m => m.Id, StringComparer.OrdinalIgnoreCase);
+
+        bool removedAny = false;
+        foreach (string id in _windows.Keys.Where(id => !desired.ContainsKey(id)).ToList())
+        {
+            Log.Info($"Removing wallpaper from {_windows[id].Monitor.DeviceName}.");
+            DisposeWindow(_windows[id]);
+            _windows.Remove(id);
+            removedAny = true;
+        }
+
+        if (removedAny)
+        {
+            // The wallpaper WorkerW doesn't repaint the area a destroyed child covered (it stays
+            // black, or shows our last frame). Re-applying the current wallpaper makes Explorer
+            // redraw it — same trick as on Quit.
+            DesktopAttacher.RefreshWallpaper();
+        }
+
+        foreach (var monitor in desired.Values)
+        {
+            if (_windows.TryGetValue(monitor.Id, out var existing))
+            {
+                // Always reposition: even if this monitor didn't change, the WorkerW's origin
+                // (= virtual-screen top-left) may have moved, shifting our parent-client coords.
+                existing.Reposition(monitor);
+                continue;
+            }
+
+            var window = new WallpaperWindow(target, monitor, Environment());
+            if (window.AttachAndShow())
+            {
+                _windows[monitor.Id] = window;
+            }
+            else
+            {
+                DisposeWindow(window);
+            }
+        }
+    }
+
+    private void OpenSettings()
+    {
+        if (_settings is { IsDisposed: false })
+        {
+            // We just received the hotkey/tray input, so Windows allows us to take the foreground.
+            if (_settings.WindowState == FormWindowState.Minimized)
+            {
+                _settings.WindowState = FormWindowState.Normal;
+            }
+
+            _settings.Activate();
+            return;
+        }
+
+        _settings = new SettingsForm(_config, Monitors.Enumerate());
+        _settings.Saved += (_, newConfig) =>
+        {
+            _config = newConfig;
+            ConfigStore.Save(_config);
+            Reconcile(force: true, reason: "settings saved");
+        };
+        _settings.FormClosed += (_, _) => _settings = null;
+        _settings.Show();
+        _settings.Activate();
+    }
+
+    private void DisposeAllWindows()
+    {
+        foreach (var w in _windows.Values)
+        {
+            DisposeWindow(w);
+        }
+
+        _windows.Clear();
+    }
+
+    private static void DisposeWindow(WallpaperWindow window)
+    {
+        try
+        {
+            window.Dispose();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Expected after an Explorer crash/restart: the HWND tree (and WebView2's hosting
+            // window) was destroyed underneath us, so teardown can fail. The object is garbage
+            // either way; log it and carry on.
+            Log.Error("Disposing a wallpaper window failed (continuing)", ex);
+        }
+    }
+
     protected override void ExitThreadCore()
     {
         _retryTimer.Stop();
         _retryTimer.Dispose();
-        _shell.Dispose();
-        _wallpaper?.Dispose();
-        _wallpaper = null;
+        _displayTimer.Stop();
+        _displayTimer.Dispose();
+        _settings?.Close();
+        _parentWatcher?.Dispose();
+        _messages.Dispose();
+        DisposeAllWindows();
 
         _tray.Visible = false; // removes the icon immediately instead of leaving a ghost until hover
         _tray.ContextMenuStrip?.Dispose();

@@ -1,5 +1,5 @@
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
-using Microsoft.Web.WebView2.WinForms;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -7,8 +7,8 @@ using Windows.Win32.UI.WindowsAndMessaging;
 namespace Backdrop.Host;
 
 /// <summary>
-/// Borderless window hosting one WebView2, re-parented into the desktop so it renders behind the
-/// icons. Phase 1: primary monitor only. One instance per attach; discarded on Explorer restart.
+/// Borderless window hosting one WebView2 for ONE monitor, re-parented into the desktop so it
+/// renders behind the icons. Discarded and rebuilt on Explorer restart.
 /// </summary>
 internal sealed class WallpaperWindow : Form
 {
@@ -18,24 +18,28 @@ internal sealed class WallpaperWindow : Form
     private const string VirtualHost = "backdrop.invalid";
 
     private readonly DesktopTarget _target;
-    private readonly WebView2 _webView;
+    private readonly Task<CoreWebView2Environment> _environment;
+    private MonitorInfo _monitor;
+    private CoreWebView2Controller? _controller;
+    private bool _pageLoaded;
 
-    public WallpaperWindow(DesktopTarget target)
+    public WallpaperWindow(DesktopTarget target, MonitorInfo monitor, Task<CoreWebView2Environment> environment)
     {
         _target = target;
+        _monitor = monitor;
+        _environment = environment;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
         BackColor = Color.Black;
-        Text = "Backdrop Wallpaper";
+        Text = $"Backdrop Wallpaper ({monitor.DeviceName})";
 
-        _webView = new WebView2
-        {
-            Dock = DockStyle.Fill,
-            DefaultBackgroundColor = Color.Black, // avoids a white flash before the page paints
-        };
-        Controls.Add(_webView);
+        // We size ourselves in raw physical pixels per monitor; WinForms must never rescale us
+        // (its DPI logic would use the DPI of Explorer's parent window, which is the wrong monitor).
+        AutoScaleMode = AutoScaleMode.None;
     }
+
+    public MonitorInfo Monitor => _monitor;
 
     // Shown windows normally take focus; a wallpaper must never steal it from the user's app.
     protected override bool ShowWithoutActivation => true;
@@ -70,7 +74,7 @@ internal sealed class WallpaperWindow : Form
         }
     }
 
-    public void AttachAndShow()
+    public bool AttachAndShow()
     {
         // Creates the native window (hidden, WS_CHILD, parked under WinForms' parking window).
         var hwnd = (HWND)Handle;
@@ -86,29 +90,69 @@ internal sealed class WallpaperWindow : Form
         // under the icons.
         if (PInvoke.SetParent(hwnd, _target.Parent).IsNull)
         {
-            Log.Error("SetParent failed", new System.ComponentModel.Win32Exception());
-            return;
+            Log.Error($"SetParent failed for {_monitor.DeviceName}", new System.ComponentModel.Win32Exception());
+            return false;
         }
 
-        PositionOverPrimaryMonitor(hwnd);
+        PositionOverMonitor(hwnd);
         Show();
-        Log.Info($"Attached: hwnd=0x{(nint)hwnd.Value:X}, parent=0x{(nint)PInvoke.GetParent(hwnd).Value:X}.");
+        Log.Info($"Attached {_monitor.DeviceName}: hwnd=0x{(nint)hwnd.Value:X}, parent=0x{(nint)PInvoke.GetParent(hwnd).Value:X}.");
         _ = InitializeWebViewAsync();
+        return true;
+    }
+
+    /// <summary>Re-applies position/size/scale after a display change (the parent WorkerW's
+    /// origin can move even when this monitor didn't).</summary>
+    public void Reposition(MonitorInfo monitor)
+    {
+        bool scaleChanged = monitor.Dpi != _monitor.Dpi;
+        _monitor = monitor;
+        PositionOverMonitor((HWND)Handle);
+        if (_controller is not null && scaleChanged)
+        {
+            _controller.RasterizationScale = monitor.Scale;
+        }
+
+        PostMonitorInfoToPage();
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        if (_controller is not null)
+        {
+            // BoundsMode=UseRawPixels: Bounds are physical pixels, same units as our client rect.
+            _controller.Bounds = ClientRectangle;
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && _controller is not null)
+        {
+            // Closes the WebView (its renderer process exits); the shared environment stays alive.
+            var c = _controller;
+            _controller = null;
+            c.Close();
+        }
+
+        base.Dispose(disposing);
     }
 
     protected override void OnHandleDestroyed(EventArgs e)
     {
-        // Expected on quit and when Explorer dies (destroying its windows destroys our child too).
-        Log.Info($"Wallpaper window destroyed (disposing={Disposing}).");
+        // Expected on quit, deselection, unplug, and when Explorer dies (destroying its windows
+        // destroys our child too).
+        Log.Info($"Wallpaper window for {_monitor.DeviceName} destroyed (disposing={Disposing}).");
         base.OnHandleDestroyed(e);
     }
 
-    private void PositionOverPrimaryMonitor(HWND hwnd)
+    private void PositionOverMonitor(HWND hwnd)
     {
-        // Screen.Bounds is in virtual-screen pixels (physical, since we're PerMonitorV2). The
-        // parent spans the whole virtual screen, whose origin can be negative (a monitor left of
-        // or above the primary), so convert screen → parent-client coords instead of assuming 0,0.
-        var bounds = Screen.PrimaryScreen!.Bounds;
+        // Monitor bounds are virtual-screen physical pixels. The parent spans the whole virtual
+        // screen, whose origin can be negative (a monitor left of or above the primary), so
+        // convert screen → parent-client coords instead of assuming the parent starts at 0,0.
+        var bounds = _monitor.Bounds;
         Span<System.Drawing.Point> corner = [new System.Drawing.Point(bounds.Left, bounds.Top)];
         PInvoke.MapWindowPoints(HWND.Null, _target.Parent, corner);
 
@@ -116,26 +160,44 @@ internal sealed class WallpaperWindow : Form
         HWND insertAfter = _target.InsertAfter;
         if (insertAfter.IsNull)
         {
-            flags |= SET_WINDOW_POS_FLAGS.SWP_NOZORDER; // classic: we're the WorkerW's only child
+            flags |= SET_WINDOW_POS_FLAGS.SWP_NOZORDER; // classic: WorkerW holds only our windows
         }
 
         // Raised layout: "insert after DefView" = directly below the icons, above the wallpaper WorkerW.
         PInvoke.SetWindowPos(hwnd, insertAfter, corner[0].X, corner[0].Y, bounds.Width, bounds.Height, flags);
-        Log.Info($"Positioned at parent-client ({corner[0].X},{corner[0].Y}) size {bounds.Width}x{bounds.Height}.");
+        Log.Info($"{_monitor.DeviceName}: parent-client ({corner[0].X},{corner[0].Y}) size {bounds.Width}x{bounds.Height}, scale {_monitor.Scale:P0}.");
     }
 
     private async Task InitializeWebViewAsync()
     {
         try
         {
-            // Explicit user-data folder: the default is next to the exe, which breaks if the app
-            // is ever installed under Program Files (not writable without admin).
-            string userData = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Backdrop", "WebView2");
-            var env = await CoreWebView2Environment.CreateAsync(browserExecutableFolder: null, userDataFolder: userData);
-            await _webView.EnsureCoreWebView2Async(env);
+            var env = await _environment;
+            if (IsDisposed)
+            {
+                return;
+            }
 
-            var core = _webView.CoreWebView2;
+            // Raw controller instead of the WinForms WebView2 control: we're a child of Explorer's
+            // WorkerW, which spans every monitor, so Windows hands us the parent's DPI — not the
+            // DPI of the monitor we cover. The controller lets us switch off automatic detection
+            // and set the correct scale ourselves; the WinForms control doesn't expose that.
+            var controller = await env.CreateCoreWebView2ControllerAsync(Handle);
+            if (IsDisposed)
+            {
+                controller.Close();
+                return;
+            }
+
+            _controller = controller;
+            controller.DefaultBackgroundColor = Color.Black; // avoids a white flash before the page paints
+            controller.ShouldDetectMonitorScaleChanges = false;
+            controller.BoundsMode = CoreWebView2BoundsMode.UseRawPixels;
+            controller.RasterizationScale = _monitor.Scale;
+            controller.Bounds = ClientRectangle;
+            controller.IsVisible = true;
+
+            var core = controller.CoreWebView2;
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
@@ -145,13 +207,29 @@ internal sealed class WallpaperWindow : Form
 #endif
             core.SetVirtualHostNameToFolderMapping(
                 VirtualHost, Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Deny);
+            core.NavigationCompleted += (_, _) =>
+            {
+                _pageLoaded = true;
+                PostMonitorInfoToPage();
+            };
             core.Navigate($"https://{VirtualHost}/index.html");
-            Log.Info($"WebView2 ready (runtime {env.BrowserVersionString}).");
+            Log.Info($"WebView2 ready on {_monitor.DeviceName} (runtime {env.BrowserVersionString}).");
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Includes ObjectDisposedException if Explorer restarted mid-initialisation.
-            Log.Error("WebView2 initialisation failed", ex);
+            // Includes ObjectDisposedException if Explorer restarted / monitor removed mid-init.
+            Log.Error($"WebView2 initialisation failed on {_monitor.DeviceName}", ex);
         }
+    }
+
+    private void PostMonitorInfoToPage()
+    {
+        if (!_pageLoaded || _controller is null)
+        {
+            return;
+        }
+
+        string json = JsonSerializer.Serialize(new { type = "monitor", display = _monitor.Number, scale = _monitor.Scale });
+        _controller.CoreWebView2.PostWebMessageAsJson(json);
     }
 }

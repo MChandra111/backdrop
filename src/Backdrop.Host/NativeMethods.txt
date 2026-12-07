@@ -14,7 +14,22 @@ MapWindowPoints
 // Listed explicitly: no API above takes them, and WinForms' own internal copies are inaccessible.
 WINDOW_STYLE
 WINDOW_EX_STYLE
-// Explorer restart (ShellWatcher.cs)
+// Explorer restart + hotkey (MessageWindow.cs)
 RegisterWindowMessage
+RegisterHotKey
+UnregisterHotKey
+// Monitor enumeration (Monitors.cs)
+EnumDisplayMonitors
+GetMonitorInfo
+MONITORINFOEXW
+EnumDisplayDevices
+GetDpiForMonitor
+MONITORINFOF_PRIMARY
+// Re-place wallpapers when Explorer resizes WorkerW (ParentWatcher.cs)
+SetWinEventHook
+UnhookWinEvent
+GetWindowThreadProcessId
+WINEVENT_OUTOFCONTEXT
+WINEVENT_SKIPOWNPROCESS
 // Wallpaper refresh on quit
 SystemParametersInfo

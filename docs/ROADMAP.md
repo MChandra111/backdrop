@@ -17,10 +17,10 @@ One phase per session. `/next-phase` picks the first phase with unchecked items.
 - [x] Separate Windows 11 24H2+ code path (detect layout) — implemented, UNTESTED on Win11
 
 ## Phase 2 — Multi-monitor + Settings
-- [ ] Settings window from tray + global hotkey
-- [ ] Monitor selection (individual / all), persisted to config.json
-- [ ] One wallpaper window per selected monitor, correct virtual-screen placement (negative coords)
-- [ ] DPI-correct (PerMonitorV2), WM_DISPLAYCHANGE / hot-plug handling
+- [x] Settings window from tray + global hotkey
+- [x] Monitor selection (individual / all), persisted to config.json
+- [x] One wallpaper window per selected monitor, correct virtual-screen placement (negative coords)
+- [x] DPI-correct (PerMonitorV2), WM_DISPLAYCHANGE / hot-plug handling
 
 ## Phase 3 — Interactivity
 - [ ] Low-level mouse hook forwarding input only when desktop is foreground

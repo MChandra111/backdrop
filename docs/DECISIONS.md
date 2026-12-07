@@ -16,3 +16,12 @@ One line each: date — decision — why.
 - 2026-12-07 — Unhandled exceptions logged to %LOCALAPPDATA%\Backdrop\backdrop.log, no WinForms dialog — a background wallpaper app shouldn't pop modal errors.
 - 2026-12-07 — Single instance via Local\ named mutex — a second copy would stack wallpaper windows and tray icons.
 - 2026-12-07 — Re-apply current wallpaper (SPI_SETDESKWALLPAPER, no SPIF_UPDATEINIFILE) on quit — forces Explorer to repaint over our last frame.
+- 2026-12-07 — Own monitor enumeration (EnumDisplayMonitors + GetDpiForMonitor), not WinForms Screen — Screen is cached and has no DPI / stable id.
+- 2026-12-07 — Monitor id = ACTIVE monitor's device-interface path from EnumDisplayDevices — survives DISPLAYn renumbering; index 0 can be an inactive monitor (Win+P).
+- 2026-12-07 — Raw CoreWebView2Controller instead of the WinForms WebView2 control — child of WorkerW inherits the parent's DPI; we set RasterizationScale per monitor ourselves.
+- 2026-12-07 — One shared CoreWebView2Environment for all wallpaper windows — one browser/GPU process set; each monitor adds only a renderer.
+- 2026-12-07 — Reconcile model (desired monitors vs existing windows) with 300 ms debounce, triggered by WM_DISPLAYCHANGE/WM_SETTINGCHANGE/WM_DPICHANGED — messages arrive in bursts; signature check makes spurious ones no-ops.
+- 2026-12-07 — WinEvent LOCATIONCHANGE hook on WorkerW (ParentWatcher) → forced reposition — Explorer resizes WorkerW after WM_DISPLAYCHANGE, shifting children.
+- 2026-12-07 — Refresh wallpaper whenever a window is removed — WorkerW otherwise leaves the area black.
+- 2026-12-07 — config.json: camelCase, atomic tmp+move save, corrupt → .bad + defaults; unplugged selected monitors kept — survives undocking.
+- 2026-12-07 — Settings hotkey via RegisterHotKey on the hidden MessageWindow (ShellWatcher renamed), default Ctrl+Alt+B, JSON-editable — no hook needed; failure → tray balloon.

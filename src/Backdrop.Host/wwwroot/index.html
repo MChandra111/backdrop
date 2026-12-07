@@ -35,6 +35,13 @@
       font-weight: 300;
       opacity: 0.7;
     }
+    .monitor {
+      position: absolute;
+      right: 24px;
+      bottom: 64px;
+      font-size: 14px;
+      opacity: 0.45;
+    }
   </style>
 </head>
 <body>
@@ -42,7 +49,16 @@
     <div class="time" id="time"></div>
     <div class="date" id="date"></div>
   </div>
+  <div class="monitor" id="monitor"></div>
   <script>
+    // Host → page: which monitor this window covers (sent on load and after display changes).
+    window.chrome?.webview?.addEventListener("message", (e) => {
+      if (e.data?.type === "monitor") {
+        document.getElementById("monitor").textContent =
+          `Display ${e.data.display} · ${Math.round(e.data.scale * 100)}%`;
+      }
+    });
+
     const timeEl = document.getElementById("time");
     const dateEl = document.getElementById("date");
     const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });

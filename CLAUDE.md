@@ -62,6 +62,11 @@ If a build fails: read only the error lines (`dotnet build 2>&1 | Select-String 
   else you hit WinForms' internal copies (CS0122).
 - WebView2 package always references its WPF dll → MSB3277; csproj target `DropWebView2Wpf` removes it.
 - Runtime log: `%LOCALAPPDATA%\Backdrop\backdrop.log` — read it first when debugging.
+- Claude desktop app is MSIX-packaged: AppData of processes Claude launches is redirected to
+  `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\`. Runs from the owner's terminal may write a
+  different copy → for log-based checks, Claude launches the exe itself (owner quits via tray).
+- Running instance locks the exe: ask the owner to Quit from tray (killing skips wallpaper
+  refresh); compile-check meanwhile with `dotnet build src/Backdrop.Host -o <scratch dir>`.
 
 ## Win32 gotchas / constraints
 - Wallpaper attach: send 0x052C to Progman, find WorkerW, parent to it.
@@ -75,6 +80,11 @@ If a build fails: read only the error lines (`dotnet build 2>&1 | Select-String 
 - Re-attach on Explorer restart via the registered "TaskbarCreated" message. Don't do work inside
   that broadcast (Post it); disposing the orphaned WebView2 throws — catch, discard, rebuild.
 - Multi-monitor: virtual-screen coordinates can be negative; handle WM_DISPLAYCHANGE/WM_DPICHANGED.
+  Explorer resizes WorkerW *after* WM_DISPLAYCHANGE → ParentWatcher (WinEvent) re-places windows.
+  Scale changes make Explorer re-broadcast TaskbarCreated (full rebuild — expected).
+- Per-monitor DPI: wallpaper windows inherit WorkerW's DPI, so WallpaperWindow sets the WebView2
+  controller's RasterizationScale itself; never use the WinForms WebView2 control there.
+- Removing a wallpaper window leaves WorkerW black → DesktopAttacher.RefreshWallpaper().
 - WebView2: check Evergreen runtime at startup; if missing, offer the bootstrapper, don't crash.
 - Mouse forwarding (low-level hook) only when the desktop is foreground.
 - Pause rendering on fullscreen foreground app/game and on battery saver.
