@@ -1,0 +1,43 @@
+/* Shared base style, loaded into every widget's shadow root before the widget's own CSS. */
+:host { all: initial; }
+
+.root {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(10, 14, 26, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e8ecf4;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 15px;
+  overflow: hidden;
+  user-select: none;
+  cursor: default;
+}
+
+.title {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  opacity: 0.55;
+  margin-bottom: 8px;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  padding: 0.3em 0.8em;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button:hover { background: rgba(255, 255, 255, 0.18); }
+button:active { background: rgba(120, 170, 255, 0.45); }
+button:disabled { opacity: 0.35; cursor: default; }
+button.primary { background: rgba(120, 170, 255, 0.25); border-color: rgba(120, 170, 255, 0.5); }
+
+.num { font-variant-numeric: tabular-nums; }

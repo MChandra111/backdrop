@@ -27,6 +27,7 @@ internal sealed class WallpaperWindow : Form
     private int _pingCount;
     private HWND _renderWidget;
     private bool _mouseInside;
+    private object? _layout;
 
     public WallpaperWindow(DesktopTarget target, MonitorInfo monitor, Task<CoreWebView2Environment> environment)
     {
@@ -45,6 +46,20 @@ internal sealed class WallpaperWindow : Form
     }
 
     public MonitorInfo Monitor => _monitor;
+
+    /// <summary>Page → host messages the window doesn't handle itself (layout saves, alarms, …).
+    /// Raised on the UI thread; Root is a detached copy, safe to keep.</summary>
+    public event EventHandler<PageMessage>? PageMessage;
+
+    /// <summary>Widget layout for this monitor (already serialisable). Sent now and after every reload.</summary>
+    public void SetLayout(object layout)
+    {
+        _layout = layout;
+        if (_layout is not null)
+        {
+            Post(_layout);
+        }
+    }
 
     // Shown windows normally take focus; a wallpaper must never steal it from the user's app.
     protected override bool ShowWithoutActivation => true;
@@ -296,6 +311,11 @@ internal sealed class WallpaperWindow : Form
                 _renderWidget = HWND.Null; // Chromium may have recreated its input window
                 PostMonitorInfoToPage();
                 PostPowerStateToPage();
+                if (_layout is not null)
+                {
+                    Post(_layout);
+                }
+
                 if (_paused)
                 {
                     ApplyPaused();
@@ -377,10 +397,13 @@ internal sealed class WallpaperWindow : Form
         }
 
         string type;
+        JsonElement root;
         try
         {
             using var doc = JsonDocument.Parse(e.WebMessageAsJson);
-            type = doc.RootElement.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "";
+            root = doc.RootElement.Clone(); // outlives the JsonDocument
+            type = root.ValueKind == JsonValueKind.Object && root.TryGetProperty("type", out var t)
+                   && t.ValueKind == JsonValueKind.String ? t.GetString()! : "";
         }
         catch (JsonException)
         {
@@ -396,7 +419,7 @@ internal sealed class WallpaperWindow : Form
                 Post(new { type = "pong", count = _pingCount, display = _monitor.Number });
                 break;
             default:
-                Log.Info($"{_monitor.DeviceName}: unknown web message type '{type}'.");
+                PageMessage?.Invoke(this, new PageMessage(this, type, root));
                 break;
         }
     }
@@ -432,3 +455,6 @@ internal sealed class WallpaperWindow : Form
         return found;
     }
 }
+
+/// <summary>A message posted by the page (window.chrome.webview.postMessage) with its "type".</summary>
+internal sealed record PageMessage(WallpaperWindow Source, string Type, JsonElement Root);

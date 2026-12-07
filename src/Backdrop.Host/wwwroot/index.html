@@ -4,123 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Backdrop</title>
-  <style>
-    html, body {
-      margin: 0;
-      height: 100%;
-      overflow: hidden;
-      background: radial-gradient(ellipse at 30% 20%, #1f2a44 0%, #0d1220 60%, #05070d 100%);
-      color: #e8ecf4;
-      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-      user-select: none;
-      cursor: default;
-    }
-    .clock {
-      position: absolute;
-      left: 50%;
-      top: 42%;
-      transform: translate(-50%, -50%);
-      text-align: center;
-    }
-    .time {
-      font-size: clamp(64px, 11vw, 220px);
-      font-weight: 200;
-      letter-spacing: -0.02em;
-      font-variant-numeric: tabular-nums;
-      line-height: 1;
-    }
-    .date {
-      margin-top: 0.6em;
-      font-size: clamp(18px, 2vw, 40px);
-      font-weight: 300;
-      opacity: 0.7;
-    }
-    .monitor {
-      position: absolute;
-      right: 24px;
-      bottom: 64px;
-      font-size: 14px;
-      opacity: 0.45;
-    }
-    .ping {
-      position: absolute;
-      left: 50%;
-      top: 68%;
-      transform: translateX(-50%);
-      text-align: center;
-    }
-    .ping button {
-      font: inherit;
-      font-size: 18px;
-      padding: 0.5em 1.4em;
-      color: inherit;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    /* Visible hover/pressed states prove that forwarded mouse moves and clicks arrive. */
-    .ping button:hover { background: rgba(255, 255, 255, 0.18); }
-    .ping button:active { background: rgba(120, 170, 255, 0.45); }
-    .ping .reply { margin-top: 0.6em; font-size: 15px; opacity: 0.7; min-height: 1.2em; }
-  </style>
+  <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-  <div class="clock">
-    <div class="time" id="time"></div>
-    <div class="date" id="date"></div>
+  <!-- Widgets are absolutely positioned on a grid; see dashboard.js. -->
+  <main id="grid"></main>
+
+  <div class="toolbar">
+    <span class="reply" id="reply"></span>
+    <button id="pingBtn" type="button" title="Phase 3 test: page → host → page round trip">Ping host</button>
+    <button id="editBtn" type="button">Edit layout</button>
+    <span class="monitor" id="monitor"></span>
   </div>
-  <div class="ping">
-    <button id="pingBtn" type="button">Ping host</button>
-    <div class="reply" id="reply"></div>
-  </div>
-  <div class="monitor" id="monitor"></div>
-  <script>
-    const timeEl = document.getElementById("time");
-    const dateEl = document.getElementById("date");
-    const fmtSeconds = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const fmtMinutes = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
-    const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-    let powerSaver = false;
-    let timer = 0;
 
-    // Normal: one update per second, just after each second boundary.
-    // Battery saver: drop the seconds and update once a minute.
-    // No requestAnimationFrame / CSS animation: the page is idle between ticks.
-    function tick() {
-      clearTimeout(timer);
-      const now = new Date();
-      timeEl.textContent = (powerSaver ? fmtMinutes : fmtSeconds).format(now);
-      dateEl.textContent = dateFmt.format(now);
-      const delay = powerSaver
-        ? 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 5
-        : 1000 - now.getMilliseconds() + 5;
-      timer = setTimeout(tick, delay);
-    }
-    tick();
-
-    // Host -> page messages.
-    window.chrome?.webview?.addEventListener("message", (e) => {
-      const msg = e.data;
-      switch (msg?.type) {
-        case "monitor":
-          document.getElementById("monitor").textContent =
-            `Display ${msg.display} · ${Math.round(msg.scale * 100)}%`;
-          break;
-        case "power":
-          powerSaver = !!msg.saver;
-          tick();
-          break;
-        case "pong":
-          document.getElementById("reply").textContent = `Host replied #${msg.count} (Display ${msg.display})`;
-          break;
-      }
-    });
-
-    // Page -> host.
-    document.getElementById("pingBtn").addEventListener("click", () => {
-      window.chrome?.webview?.postMessage({ type: "ping" });
-    });
-  </script>
+  <script type="module" src="dashboard.js"></script>
 </body>
 </html>

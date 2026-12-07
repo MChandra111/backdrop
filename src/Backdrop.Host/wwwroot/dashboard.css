@@ -1,0 +1,105 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 30% 20%, #1f2a44 0%, #0d1220 60%, #05070d 100%);
+  color: #e8ecf4;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  user-select: none;
+  cursor: default;
+}
+
+#grid {
+  position: absolute;
+  inset: 0;
+}
+
+/* Edit mode: show the grid cells faintly so snapping is visible. */
+body.editing #grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: var(--pitch) var(--pitch);
+  background-position: var(--pad) var(--pad);
+}
+
+.widget {
+  position: absolute;
+  box-sizing: border-box;
+}
+
+.widget > .content {
+  position: absolute;
+  inset: 0;
+}
+
+/* In edit mode an overlay covers each widget: it takes the clicks (so buttons inside don't fire)
+   and is the drag surface; the corner handle resizes. */
+.widget > .edit-overlay {
+  display: none;
+  position: absolute;
+  inset: 0;
+  border: 1px dashed rgba(160, 190, 255, 0.7);
+  border-radius: 10px;
+  background: rgba(120, 160, 255, 0.08);
+  cursor: move;
+}
+
+body.editing .widget > .edit-overlay { display: block; }
+.widget.invalid > .edit-overlay { border-color: #ff6b6b; background: rgba(255, 80, 80, 0.12); }
+
+.edit-overlay .label {
+  position: absolute;
+  left: 8px;
+  top: 6px;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.edit-overlay .resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, rgba(160, 190, 255, 0.9) 50%);
+  border-bottom-right-radius: 10px;
+}
+
+.widget-error {
+  padding: 10px;
+  font-size: 13px;
+  color: #ffb4b4;
+  background: rgba(80, 0, 0, 0.35);
+  border-radius: 10px;
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.toolbar {
+  position: absolute;
+  right: 24px;
+  bottom: 64px; /* above the taskbar on the primary monitor */
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.toolbar button {
+  font: inherit;
+  padding: 0.35em 0.9em;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+/* Visible hover/pressed states prove that forwarded mouse moves and clicks arrive. */
+.toolbar button:hover { background: rgba(255, 255, 255, 0.18); }
+.toolbar button:active { background: rgba(120, 170, 255, 0.45); }
+body.editing #editBtn { background: rgba(120, 170, 255, 0.35); }
+
+.toolbar .reply, .toolbar .monitor { opacity: 0.55; }

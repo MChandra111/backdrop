@@ -27,6 +27,27 @@ internal sealed class AppConfig
     /// <summary>Global hotkey that opens Settings, e.g. "Ctrl+Alt+B". Edited in JSON for now.</summary>
     public string Hotkey { get; set; } = "Ctrl+Alt+B";
 
+    /// <summary>Widget layout per monitor id (MonitorInfo.Id). Missing = not customised yet
+    /// (the catalog's default layout is used and saved on the first change).</summary>
+    public Dictionary<string, MonitorLayout> Layouts { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Saved layout for a monitor, or null.</summary>
+    public MonitorLayout? FindLayout(string monitorId) =>
+        Layouts.FirstOrDefault(kv => string.Equals(kv.Key, monitorId, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>Saved layout, creating (and storing) the default one if the monitor has none yet.</summary>
+    public MonitorLayout LayoutFor(string monitorId, WidgetCatalog catalog)
+    {
+        var layout = FindLayout(monitorId);
+        if (layout is null)
+        {
+            layout = catalog.DefaultLayout();
+            Layouts[monitorId] = layout;
+        }
+
+        return layout;
+    }
+
     public bool IsMonitorEnabled(MonitorInfo m) =>
         Monitors.Mode == MonitorMode.All || Monitors.Selected.Contains(m.Id, StringComparer.OrdinalIgnoreCase);
 }
@@ -55,7 +76,11 @@ internal static class ConfigStore
                 return new AppConfig();
             }
 
-            return JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(FilePath), s_json) ?? new AppConfig();
+            var config = JsonSerializer.Deserialize<AppConfig>(File.ReadAllText(FilePath), s_json) ?? new AppConfig();
+            // The deserializer builds a plain (case-sensitive) dictionary; monitor ids are compared
+            // case-insensitively everywhere else.
+            config.Layouts = new Dictionary<string, MonitorLayout>(config.Layouts ?? [], StringComparer.OrdinalIgnoreCase);
+            return config;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
         {

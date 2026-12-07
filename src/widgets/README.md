@@ -1,14 +1,29 @@
 # Widgets
 
-Each widget is a self-contained folder here, loaded by the host in Phase 4. Planned shape:
+One folder per widget. The build copies `src/widgets/<id>/**` to `wwwroot/widgets/<id>/` next to the
+exe, where the dashboard page (`src/Backdrop.Host/wwwroot/dashboard.js`) loads it from the same origin.
 
 ```
-src/widgets/<widget-id>/
-  manifest.json   # id, name, entry (html), default size, settings schema
-  index.html
-  widget.ts       # vanilla TS (or Preact), compiled to dist/
-  style.css
+src/widgets/<id>/
+  manifest.json   # see below; folder name must equal "id"
+  widget.js       # ES module: export function mount(root, ctx) → { unmount() } | undefined
+  widget.css      # optional; loaded inside the widget's shadow root after /widget-base.css
 ```
 
-Widgets talk to the host only via `chrome.webview.postMessage` / `message` events.
-Nothing here yet — Phase 1 uses a single static test page.
+manifest.json:
+```json
+{
+  "id": "timer", "name": "Timer", "entry": "widget.js", "style": "widget.css",
+  "defaultSize": { "w": 3, "h": 2 },          // grid cells (96 CSS px + 12 px gap)
+  "defaultEnabled": true,                       // on new monitors
+  "settings": [ { "key": "defaultMinutes", "label": "Countdown minutes",
+                  "type": "number", "default": 25, "help": "tooltip" } ]   // string | number | boolean
+}
+```
+
+`ctx` (see `makeContext` in dashboard.js): `instanceId`, `settings` (defaults merged with the user's
+values from Settings), `powerSaver` + `onPowerChange(fn)`, `storage.get/set` (per-instance, persisted
+in WebView2 localStorage), `setAlarm(epochMs | null, text)` (tray notification from the host).
+
+Rules: plain JS, no build step; no network; keep idle CPU at zero (timers only while something
+changes, coarser when `ctx.powerSaver`). Keyboard input is not forwarded to the wallpaper — mouse only.

@@ -1,8 +1,16 @@
+using System.Text.Json;
+
 namespace Backdrop.Host;
+
+/// <summary>One widget enabled on a monitor, with its edited settings.</summary>
+internal sealed record WidgetChoice(string WidgetId, Dictionary<string, JsonElement> Settings);
+
+/// <summary>What the Settings dialog changed. Widgets: monitor id → enabled widgets.</summary>
+internal sealed record SettingsResult(MonitorSelection Monitors, Dictionary<string, List<WidgetChoice>> Widgets);
 
 /// <summary>
 /// Settings window. Unlike every other Backdrop window this is a normal top-level window (taskbar
-/// button, Alt-Tab) while open. Phase 2: monitor selection only.
+/// button, Alt-Tab) while open. Monitor selection + per-monitor widgets and their settings.
 /// </summary>
 internal sealed class SettingsForm : Form
 {
@@ -10,10 +18,20 @@ internal sealed class SettingsForm : Form
     private readonly RadioButton _allRadio;
     private readonly RadioButton _selectedRadio;
     private readonly CheckedListBox _monitorList;
+    private readonly WidgetCatalog _catalog;
+    private readonly ComboBox _widgetMonitor;
+    private readonly CheckedListBox _widgetList;
+    private readonly TableLayoutPanel _widgetSettings;
+    // Working copy edited by the dialog: monitor id → (widget id → settings). Applied on Save only.
+    private readonly Dictionary<string, Dictionary<string, Dictionary<string, JsonElement>>> _widgets =
+        new(StringComparer.OrdinalIgnoreCase);
+    private bool _populatingWidgets;
+    private readonly ToolTip _tips = new();
 
-    public SettingsForm(AppConfig config, IReadOnlyList<MonitorInfo> monitors)
+    public SettingsForm(AppConfig config, WidgetCatalog catalog, IReadOnlyList<MonitorInfo> monitors)
     {
         _config = config;
+        _catalog = catalog;
         Text = "Backdrop Settings";
         StartPosition = FormStartPosition.CenterScreen;
         FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -57,6 +75,24 @@ internal sealed class SettingsForm : Form
         layout.Controls.Add(_allRadio);
         layout.Controls.Add(_selectedRadio);
         layout.Controls.Add(_monitorList);
+        _widgetMonitor = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 520 };
+        _widgetList = new CheckedListBox { CheckOnClick = true, IntegralHeight = false, Width = 520, Height = 100 };
+        _widgetSettings = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Width = 520 };
+        _widgetMonitor.SelectedIndexChanged += (_, _) => ShowWidgetsForMonitor();
+        _widgetList.ItemCheck += OnWidgetChecked;
+        _widgetList.SelectedIndexChanged += (_, _) => ShowWidgetSettings();
+
+        layout.Controls.Add(new Label { Text = "Widgets on:", AutoSize = true, Margin = new Padding(3, 16, 3, 4) });
+        layout.Controls.Add(_widgetMonitor);
+        layout.Controls.Add(_widgetList);
+        layout.Controls.Add(new Label
+        {
+            Text = "Select a widget to edit its settings. Move/resize widgets with \"Edit layout\" on the wallpaper.",
+            AutoSize = true,
+            MaximumSize = new Size(540, 0),
+            ForeColor = SystemColors.GrayText,
+        });
+        layout.Controls.Add(_widgetSettings);
         layout.Controls.Add(new Label
         {
             Text = $"Open this window: {config.Hotkey}  (change \"hotkey\" in {ConfigStore.FilePath})",
@@ -79,9 +115,10 @@ internal sealed class SettingsForm : Form
             ? monitors.Select(m => m.Id)
             : config.Monitors.Selected;
         Populate(monitors, new HashSet<string>(initial, StringComparer.OrdinalIgnoreCase));
+        PopulateWidgetMonitors(monitors);
     }
 
-    public event EventHandler<AppConfig>? Saved;
+    public event EventHandler<SettingsResult>? Saved;
 
     /// <summary>Called after a display change while the window is open; keeps the user's ticks.</summary>
     public void RefreshMonitors(IReadOnlyList<MonitorInfo> monitors)
@@ -92,6 +129,142 @@ internal sealed class SettingsForm : Form
         }
 
         Populate(monitors, CheckedIds());
+        PopulateWidgetMonitors(monitors);
+    }
+
+    private void PopulateWidgetMonitors(IReadOnlyList<MonitorInfo> monitors)
+    {
+        string? current = (_widgetMonitor.SelectedItem as Entry)?.Id;
+        _widgetMonitor.Items.Clear();
+        foreach (var m in monitors)
+        {
+            if (!_widgets.ContainsKey(m.Id))
+            {
+                // Start from the saved layout (or what the monitor would get by default).
+                var layout = _config.FindLayout(m.Id) ?? _catalog.DefaultLayout();
+                _widgets[m.Id] = layout.Widgets
+                    .Where(p => _catalog.Find(p.WidgetId) is not null)
+                    .GroupBy(p => p.WidgetId)
+                    .ToDictionary(g => g.Key, g => new Dictionary<string, JsonElement>(g.First().Settings), StringComparer.Ordinal);
+            }
+
+            _widgetMonitor.Items.Add(new Entry(m.Id, m.Describe()));
+        }
+
+        int index = _widgetMonitor.Items.Cast<Entry>().ToList().FindIndex(e => e.Id == current);
+        if (_widgetMonitor.Items.Count > 0)
+        {
+            _widgetMonitor.SelectedIndex = Math.Max(index, 0);
+        }
+    }
+
+    private Dictionary<string, Dictionary<string, JsonElement>>? CurrentWidgets =>
+        _widgetMonitor.SelectedItem is Entry e ? _widgets[e.Id] : null;
+
+    private void ShowWidgetsForMonitor()
+    {
+        if (CurrentWidgets is not { } enabled)
+        {
+            return;
+        }
+
+        _populatingWidgets = true;
+        _widgetList.BeginUpdate();
+        _widgetList.Items.Clear();
+        foreach (var m in _catalog.All.OrderBy(m => m.Name, StringComparer.CurrentCulture))
+        {
+            _widgetList.Items.Add(new Entry(m.Id, m.Name), enabled.ContainsKey(m.Id));
+        }
+
+        _widgetList.EndUpdate();
+        _populatingWidgets = false;
+        ShowWidgetSettings();
+    }
+
+    private void OnWidgetChecked(object? sender, ItemCheckEventArgs e)
+    {
+        if (_populatingWidgets || CurrentWidgets is not { } enabled || _widgetList.Items[e.Index] is not Entry entry)
+        {
+            return;
+        }
+
+        if (e.NewValue == CheckState.Checked)
+        {
+            enabled.TryAdd(entry.Id, []);
+        }
+        else
+        {
+            enabled.Remove(entry.Id);
+        }
+
+        // ItemCheck fires before the check state changes; rebuild the editor afterwards.
+        BeginInvoke(ShowWidgetSettings);
+    }
+
+    /// <summary>Builds a simple editor from the selected widget's manifest settings schema.</summary>
+    private void ShowWidgetSettings()
+    {
+        _widgetSettings.SuspendLayout();
+        foreach (Control c in _widgetSettings.Controls.Cast<Control>().ToList())
+        {
+            c.Dispose();
+        }
+
+        _widgetSettings.Controls.Clear();
+        _widgetSettings.RowCount = 0;
+
+        if (_widgetList.SelectedItem is Entry entry && _catalog.Find(entry.Id) is { } manifest
+            && CurrentWidgets is { } enabled && enabled.TryGetValue(entry.Id, out var values))
+        {
+            foreach (var spec in manifest.Settings)
+            {
+                JsonElement value = values.TryGetValue(spec.Key, out var v) ? v : spec.Default;
+                var label = new Label { Text = spec.Label.Length > 0 ? spec.Label : spec.Key, AutoSize = true, Anchor = AnchorStyles.Left };
+                Control editor = CreateEditor(spec, value, newValue => values[spec.Key] = newValue);
+                if (spec.Help is { Length: > 0 } help)
+                {
+                    _tips.SetToolTip(editor, help);
+                }
+
+                _widgetSettings.Controls.Add(label);
+                _widgetSettings.Controls.Add(editor);
+            }
+
+            if (manifest.Settings.Count == 0)
+            {
+                _widgetSettings.Controls.Add(new Label { Text = $"{manifest.Name} has no settings.", AutoSize = true, ForeColor = SystemColors.GrayText });
+            }
+        }
+
+        _widgetSettings.ResumeLayout();
+    }
+
+    private static Control CreateEditor(WidgetSettingSpec spec, JsonElement value, Action<JsonElement> changed)
+    {
+        switch (spec.Type)
+        {
+            case "boolean":
+            {
+                var box = new CheckBox { Checked = value.ValueKind == JsonValueKind.True, AutoSize = true };
+                box.CheckedChanged += (_, _) => changed(JsonSerializer.SerializeToElement(box.Checked));
+                return box;
+            }
+
+            case "number":
+            {
+                var num = new NumericUpDown { Minimum = -1_000_000, Maximum = 1_000_000, DecimalPlaces = 0, Width = 120 };
+                num.Value = value.ValueKind == JsonValueKind.Number ? Math.Clamp(value.GetDecimal(), num.Minimum, num.Maximum) : 0;
+                num.ValueChanged += (_, _) => changed(JsonSerializer.SerializeToElement(num.Value));
+                return num;
+            }
+
+            default:
+            {
+                var text = new TextBox { Text = value.ValueKind == JsonValueKind.String ? value.GetString() : "", Width = 360 };
+                text.TextChanged += (_, _) => changed(JsonSerializer.SerializeToElement(text.Text));
+                return text;
+            }
+        }
     }
 
     private void Populate(IReadOnlyList<MonitorInfo> monitors, HashSet<string> checkedIds)
@@ -118,17 +291,16 @@ internal sealed class SettingsForm : Form
 
     private void SaveAndClose()
     {
-        var updated = new AppConfig
+        var monitors = new MonitorSelection
         {
-            Version = _config.Version,
-            Hotkey = _config.Hotkey,
-            Monitors = new MonitorSelection
-            {
-                Mode = _allRadio.Checked ? MonitorMode.All : MonitorMode.Selected,
-                Selected = CheckedIds().ToList(),
-            },
+            Mode = _allRadio.Checked ? MonitorMode.All : MonitorMode.Selected,
+            Selected = CheckedIds().ToList(),
         };
-        Saved?.Invoke(this, updated);
+        var widgets = _widgets.ToDictionary(
+            kv => kv.Key,
+            kv => kv.Value.Select(w => new WidgetChoice(w.Key, w.Value)).ToList(),
+            StringComparer.OrdinalIgnoreCase);
+        Saved?.Invoke(this, new SettingsResult(monitors, widgets));
         Close();
     }
 

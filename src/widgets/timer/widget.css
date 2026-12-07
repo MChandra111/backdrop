@@ -1,0 +1,8 @@
+.root { display: flex; flex-direction: column; gap: 8px; }
+.tabs { display: flex; gap: 6px; }
+.tabs button { padding: 0.15em 0.7em; font-size: 13px; }
+.tabs button.active { background: rgba(120, 170, 255, 0.3); border-color: rgba(120, 170, 255, 0.55); }
+.display { font-size: 40px; font-weight: 300; line-height: 1.1; }
+.display.done { color: #ffd27a; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; }
+.row button { min-width: 2.6em; }

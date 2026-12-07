@@ -1,0 +1,13 @@
+{
+  "id": "clock",
+  "name": "Clock",
+  "entry": "widget.js",
+  "style": "widget.css",
+  "defaultSize": { "w": 6, "h": 3 },
+  "defaultEnabled": true,
+  "settings": [
+    { "key": "showSeconds", "label": "Show seconds", "type": "boolean", "default": true,
+      "help": "Seconds are always hidden while battery saver is on." },
+    { "key": "showDate", "label": "Show date", "type": "boolean", "default": true }
+  ]
+}

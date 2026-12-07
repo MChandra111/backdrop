@@ -1,0 +1,5 @@
+/* container-type lets the text scale with the widget's size (cqh/cqw units). */
+.root { background: transparent; border: none; container-type: size; display: grid; place-content: center; text-align: center; }
+.time { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 200; line-height: 1;
+        font-size: min(48cqh, 17cqw); letter-spacing: -0.02em; }
+.date { margin-top: 0.4em; font-weight: 300; opacity: 0.7; font-size: min(12cqh, 5cqw); }

@@ -1,0 +1,270 @@
+// Dashboard shell: receives the widget layout from the host, mounts each widget (an ES module
+// exporting mount(root, ctx)) into its own shadow root, positions it on a grid, and lets the user
+// move/resize widgets in "Edit layout" mode. No framework, no build step.
+//
+// Host → page messages: monitor, power, pong, layout.   Page → host: ping, layout-save, alarm.
+
+const webview = window.chrome?.webview;
+const gridEl = document.getElementById("grid");
+
+const PAD = 24;          // CSS px margin around the grid
+const BOTTOM_RESERVE = 56; // keep the bottom row clear of the taskbar / toolbar
+
+const state = {
+  cell: 96,
+  gap: 12,
+  powerSaver: false,
+  editing: false,
+  /** @type {Map<string, {spec: any, el: HTMLElement, instance: any, settingsJson: string, powerListeners: Set<Function>}>} */
+  widgets: new Map(),
+};
+
+function send(message) {
+  webview?.postMessage(message);
+}
+
+// ---------------------------------------------------------------- grid geometry
+
+const pitch = () => state.cell + state.gap;
+const gridCols = () => Math.max(1, Math.floor((innerWidth - 2 * PAD + state.gap) / pitch()));
+const gridRows = () => Math.max(1, Math.floor((innerHeight - PAD - BOTTOM_RESERVE + state.gap) / pitch()));
+
+function place(el, r) {
+  el.style.left = `${PAD + r.x * pitch()}px`;
+  el.style.top = `${PAD + r.y * pitch()}px`;
+  el.style.width = `${r.w * state.cell + (r.w - 1) * state.gap}px`;
+  el.style.height = `${r.h * state.cell + (r.h - 1) * state.gap}px`;
+}
+
+const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+const inBounds = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= gridCols() && r.y + r.h <= gridRows();
+
+function fits(rect, ignoreId) {
+  if (!inBounds(rect)) return false;
+  for (const [id, w] of state.widgets) {
+    if (id !== ignoreId && w.spec.x != null && overlaps(rect, w.spec)) return false;
+  }
+  return true;
+}
+
+/** First free spot, scanning from a third of the way across (the left edge is where desktop icons live). */
+function autoPlace(spec) {
+  const cols = gridCols(), rows = gridRows();
+  // Pass 1: only the area right of the first third. Pass 2: anywhere.
+  for (const minX of [Math.floor(cols / 3), 0]) {
+    for (let y = 0; y + spec.h <= rows; y++) {
+      for (let x = minX; x + spec.w <= cols; x++) {
+        const r = { x, y, w: spec.w, h: spec.h };
+        if (fits(r, spec.instanceId)) return r;
+      }
+    }
+  }
+  return { x: 0, y: 0, w: spec.w, h: spec.h }; // grid full: overlap rather than hide it
+}
+
+function saveLayout() {
+  const items = [...state.widgets.values()]
+    .filter((w) => w.spec.x != null)
+    .map(({ spec }) => ({ instanceId: spec.instanceId, x: spec.x, y: spec.y, w: spec.w, h: spec.h }));
+  send({ type: "layout-save", items });
+}
+
+// ---------------------------------------------------------------- widget lifecycle
+
+function makeContext(spec, entry) {
+  const prefix = `w:${spec.instanceId}:`;
+  return {
+    instanceId: spec.instanceId,
+    settings: spec.settings ?? {},
+    get powerSaver() { return state.powerSaver; },
+    /** Called with true/false when battery saver changes. */
+    onPowerChange(fn) { entry.powerListeners.add(fn); },
+    // Per-instance persistent state. localStorage lives in WebView2's user-data folder
+    // (%LOCALAPPDATA%\Backdrop\WebView2) and is shared by all monitors (same origin).
+    storage: {
+      get(key, fallback) {
+        try {
+          const raw = localStorage.getItem(prefix + key);
+          return raw == null ? fallback : JSON.parse(raw);
+        } catch { return fallback; }
+      },
+      set(key, value) { localStorage.setItem(prefix + key, JSON.stringify(value)); },
+    },
+    /** Ask the host for a tray notification at epoch-ms `at` (null cancels). Host-side so it still
+     *  fires while this page is suspended under a fullscreen app. */
+    setAlarm(at, text) { send({ type: "alarm", id: spec.instanceId, at, text }); },
+  };
+}
+
+async function mountWidget(spec) {
+  const el = document.createElement("div");
+  el.className = "widget";
+  el.dataset.id = spec.instanceId;
+
+  const content = document.createElement("div");
+  content.className = "content";
+  const shadow = content.attachShadow({ mode: "open" });
+  // Shared look first, then the widget's own stylesheet; both scoped to this shadow root.
+  shadow.innerHTML = `<link rel="stylesheet" href="/widget-base.css">` +
+    (spec.style ? `<link rel="stylesheet" href="${spec.style}">` : "");
+  const root = document.createElement("div");
+  root.className = "root";
+  shadow.append(root);
+
+  const overlay = document.createElement("div");
+  overlay.className = "edit-overlay";
+  overlay.innerHTML = `<span class="label"></span><div class="resize"></div>`;
+  overlay.querySelector(".label").textContent = spec.name;
+  overlay.addEventListener("mousedown", (e) => startDrag(e, spec.instanceId, e.target.classList.contains("resize")));
+
+  el.append(content, overlay);
+  gridEl.append(el);
+
+  const entry = { spec, el, instance: null, settingsJson: JSON.stringify(spec.settings), powerListeners: new Set() };
+  state.widgets.set(spec.instanceId, entry);
+  place(el, spec);
+
+  try {
+    const module = await import(spec.entry);
+    if (state.widgets.get(spec.instanceId) !== entry) return; // removed while loading
+    entry.instance = (await module.mount(root, makeContext(spec, entry))) ?? null;
+  } catch (err) {
+    console.error(`Widget ${spec.widgetId} failed`, err);
+    root.innerHTML = `<div class="widget-error"></div>`;
+    root.firstChild.textContent = `${spec.name}: ${err?.message ?? err}`;
+  }
+}
+
+function unmountWidget(id) {
+  const entry = state.widgets.get(id);
+  if (!entry) return;
+  state.widgets.delete(id);
+  try { entry.instance?.unmount?.(); } catch (err) { console.error(err); }
+  entry.el.remove();
+}
+
+/** Diff the host's layout against what is mounted: remove, remount on settings change, move. */
+function applyLayout(msg) {
+  state.cell = msg.grid?.cell ?? state.cell;
+  state.gap = msg.grid?.gap ?? state.gap;
+  document.body.style.setProperty("--pitch", `${pitch()}px`);
+  document.body.style.setProperty("--pad", `${PAD}px`);
+
+  const incoming = new Map(msg.widgets.map((w) => [w.instanceId, w]));
+  for (const id of [...state.widgets.keys()]) {
+    const now = incoming.get(id);
+    if (!now || JSON.stringify(now.settings) !== state.widgets.get(id).settingsJson || now.entry !== state.widgets.get(id).spec.entry) {
+      unmountWidget(id);
+    }
+  }
+
+  let placedAny = false;
+  for (const spec of msg.widgets) {
+    const existing = state.widgets.get(spec.instanceId);
+    if (existing) {
+      Object.assign(existing.spec, { x: spec.x, y: spec.y, w: spec.w, h: spec.h });
+    }
+  }
+  // Placed widgets first so auto-placement sees them as occupied.
+  const ordered = [...msg.widgets].sort((a, b) => (a.x == null) - (b.x == null));
+  for (const spec of ordered) {
+    if (spec.x == null) {
+      Object.assign(spec, autoPlace(spec));
+      placedAny = true;
+    }
+    const existing = state.widgets.get(spec.instanceId);
+    if (existing) {
+      Object.assign(existing.spec, { x: spec.x, y: spec.y });
+      place(existing.el, existing.spec);
+    } else {
+      mountWidget(spec);
+    }
+  }
+
+  if (placedAny) saveLayout(); // remember auto-placed positions so they don't move next time
+}
+
+// ---------------------------------------------------------------- edit mode (move / resize)
+
+let drag = null;
+
+function startDrag(e, id, resizing) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  const w = state.widgets.get(id);
+  drag = { id, resizing, startX: e.clientX, startY: e.clientY, orig: { ...w.spec, x: w.spec.x, y: w.spec.y }, rect: null };
+}
+
+window.addEventListener("mousemove", (e) => {
+  if (!drag) return;
+  // Forwarded moves carry MK_LBUTTON while the button is held; if the release happened over a
+  // window we don't forward to, end the drag at the last valid position.
+  if ((e.buttons & 1) === 0) return endDrag();
+  const w = state.widgets.get(drag.id);
+  if (!w) { drag = null; return; }
+  const dx = Math.round((e.clientX - drag.startX) / pitch());
+  const dy = Math.round((e.clientY - drag.startY) / pitch());
+  const o = drag.orig;
+  const rect = drag.resizing
+    ? { x: o.x, y: o.y, w: Math.max(1, o.w + dx), h: Math.max(1, o.h + dy) }
+    : { x: o.x + dx, y: o.y + dy, w: o.w, h: o.h };
+  drag.rect = rect;
+  place(w.el, rect);
+  w.el.classList.toggle("invalid", !fits(rect, drag.id));
+});
+
+window.addEventListener("mouseup", () => endDrag());
+
+function endDrag() {
+  if (!drag) return;
+  const w = state.widgets.get(drag.id);
+  const rect = drag.rect;
+  drag = null;
+  if (!w) return;
+  w.el.classList.remove("invalid");
+  if (rect && fits(rect, w.spec.instanceId)) {
+    Object.assign(w.spec, rect);
+    saveLayout();
+  }
+  place(w.el, w.spec); // snap (or revert an invalid drop)
+}
+
+document.getElementById("editBtn").addEventListener("click", () => {
+  state.editing = !state.editing;
+  document.body.classList.toggle("editing", state.editing);
+  document.getElementById("editBtn").textContent = state.editing ? "Done" : "Edit layout";
+});
+
+// ---------------------------------------------------------------- host messages
+
+document.getElementById("pingBtn").addEventListener("click", () => send({ type: "ping" }));
+
+webview?.addEventListener("message", (e) => {
+  const msg = e.data;
+  switch (msg?.type) {
+    case "monitor":
+      document.getElementById("monitor").textContent = `Display ${msg.display} · ${Math.round(msg.scale * 100)}%`;
+      break;
+    case "power":
+      if (state.powerSaver !== !!msg.saver) {
+        state.powerSaver = !!msg.saver;
+        for (const w of state.widgets.values()) {
+          for (const fn of w.powerListeners) {
+            try { fn(state.powerSaver); } catch (err) { console.error(err); }
+          }
+        }
+      }
+      break;
+    case "pong":
+      document.getElementById("reply").textContent = `Host replied #${msg.count} (Display ${msg.display})`;
+      break;
+    case "layout":
+      applyLayout(msg);
+      break;
+  }
+});
+
+// The window is resized by the host on display changes; re-apply positions (clamped visually).
+window.addEventListener("resize", () => {
+  for (const w of state.widgets.values()) place(w.el, w.spec);
+});

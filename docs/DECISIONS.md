@@ -31,3 +31,10 @@ One line each: date — decision — why.
 - 2026-12-07 — Fullscreen pauses only the covered monitor: controller.IsVisible=false + TrySuspendAsync — other monitors stay live; suspend stops timers and trims memory.
 - 2026-12-07 — Battery saver (RegisterPowerSettingNotification GUID_POWER_SAVING_STATUS) throttles the page via {type:"power"} instead of hiding — hiding would show a black desktop. DEBUG tray item simulates it.
 - 2026-12-07 — Page→host messages accepted only from https://backdrop.invalid/ and dispatched by "type" — base for widget messages.
+- 2026-12-07 — Widgets are plain ES modules (mount(root, ctx)) in shadow roots of ONE page per monitor, no iframes, no TS build step — one renderer per monitor; shadow DOM isolates CSS; TS deferred until a widget outgrows JSDoc.
+- 2026-12-07 — src/widgets/<id>/ copied to wwwroot/widgets/<id>/ (csproj Link) — same origin as the page, so dynamic import() needs no CORS; manifest entry/style must be bare file names inside the widget folder.
+- 2026-12-07 — Layout = config.json "layouts" per monitor id, grid units (96 px cell + 12 px gap); unplaced widgets auto-placed by the page (right of the icon column first) and saved back — positions survive restarts; default layout stored on first sight so instance ids are stable.
+- 2026-12-07 — Widget runtime state in WebView2 localStorage keyed by instance id; settings (from manifest schema) in config.json, edited in Settings — state is high-churn and page-local; settings belong with the layout.
+- 2026-12-07 — Settings dialog returns a SettingsResult merged into the live config — positions dragged while the dialog is open aren't overwritten.
+- 2026-12-07 — Countdown alarms run on the host (one-shot WinForms timer → tray balloon) — page timers stop while the WebView is suspended under a fullscreen app.
+- 2026-12-07 — Edit-layout overlay covers widgets while editing; drops that overlap or leave the grid revert — keyboard isn't forwarded, so all widget interaction is mouse-only.

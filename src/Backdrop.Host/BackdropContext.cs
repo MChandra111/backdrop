@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Windows.Win32;
 
@@ -36,6 +37,14 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly ForegroundWatcher _foreground;
     private readonly DesktopInput _input;
     private bool _simulatedBatterySaver;
+    private readonly WidgetCatalog _catalog;
+    // Timer/countdown alarms requested by widgets, keyed by widget instance. Host-side so they
+    // still fire while the page is suspended (fullscreen app) — page timers would not.
+    private readonly Dictionary<string, System.Windows.Forms.Timer> _alarms = new(StringComparer.Ordinal);
+
+    // Grid geometry in CSS pixels (scaled by the monitor's DPI in the page).
+    private const int GridCell = 96;
+    private const int GridGap = 12;
 
     public BackdropContext()
     {
@@ -43,6 +52,7 @@ internal sealed class BackdropContext : ApplicationContext
         // thread; make sure it exists now so we can queue work back onto the UI thread later.
         _uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _config = ConfigStore.Load();
+        _catalog = WidgetCatalog.Load();
         Log.Info($"Config: mode={_config.Monitors.Mode}, selected={_config.Monitors.Selected.Count}, hotkey={_config.Hotkey}.");
 
         var menu = new ContextMenuStrip();
@@ -247,6 +257,7 @@ internal sealed class BackdropContext : ApplicationContext
             }
 
             var window = new WallpaperWindow(target, monitor, Environment());
+            window.PageMessage += OnPageMessage;
             if (window.AttachAndShow())
             {
                 _windows[monitor.Id] = window;
@@ -284,9 +295,137 @@ internal sealed class BackdropContext : ApplicationContext
 
     private void ApplyStateTo(WallpaperWindow window)
     {
+        window.SetLayout(LayoutPayload(window.Monitor));
         window.SetPaused(_foreground.State.FullscreenMonitor == window.Monitor.Bounds);
         window.SetPowerSaver(BatterySaver);
         _input.Enabled = _foreground.State.DesktopForeground;
+    }
+
+    /// <summary>The "layout" message for one monitor: placed widgets with their manifest data and
+    /// effective settings. Creates and saves the default layout the first time a monitor is seen,
+    /// so widget instance ids (and the state widgets keep under them) are stable.</summary>
+    private object LayoutPayload(MonitorInfo monitor)
+    {
+        bool isNew = _config.FindLayout(monitor.Id) is null;
+        var layout = _config.LayoutFor(monitor.Id, _catalog);
+        if (isNew)
+        {
+            ConfigStore.Save(_config);
+        }
+
+        var widgets = new List<object>();
+        foreach (var p in layout.Widgets)
+        {
+            if (_catalog.Find(p.WidgetId) is not { } m)
+            {
+                continue; // widget removed from this build; keep the placement in config untouched
+            }
+
+            widgets.Add(new
+            {
+                instanceId = p.InstanceId,
+                widgetId = m.Id,
+                name = m.Name,
+                entry = m.EntryUrl,
+                style = m.StyleUrl,
+                x = p.X,
+                y = p.Y,
+                w = p.W,
+                h = p.H,
+                settings = WidgetCatalog.EffectiveSettings(m, p),
+            });
+        }
+
+        return new { type = "layout", grid = new { cell = GridCell, gap = GridGap }, widgets };
+    }
+
+    private void PushAllLayouts()
+    {
+        foreach (var w in _windows.Values)
+        {
+            w.SetLayout(LayoutPayload(w.Monitor));
+        }
+    }
+
+    private void OnPageMessage(object? sender, PageMessage msg)
+    {
+        try
+        {
+            switch (msg.Type)
+            {
+                case "layout-save":
+                    SaveLayoutFromPage(msg.Source.Monitor, msg.Root);
+                    break;
+                case "alarm":
+                    SetAlarm(msg.Root);
+                    break;
+                default:
+                    Log.Info($"Unknown page message '{msg.Type}' from {msg.Source.Monitor.DeviceName}.");
+                    break;
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException or FormatException)
+        {
+            // JsonElement getters throw these on a wrong shape: a buggy widget mustn't crash the host.
+            Log.Error($"Malformed '{msg.Type}' message from the page", ex);
+        }
+    }
+
+    /// <summary>{type:"layout-save", items:[{instanceId,x,y,w,h}]} — the user moved/resized widgets.</summary>
+    private void SaveLayoutFromPage(MonitorInfo monitor, JsonElement root)
+    {
+        var layout = _config.LayoutFor(monitor.Id, _catalog);
+        int changed = 0;
+        foreach (var item in root.GetProperty("items").EnumerateArray())
+        {
+            string id = item.GetProperty("instanceId").GetString() ?? "";
+            var p = layout.Widgets.FirstOrDefault(w => w.InstanceId == id);
+            if (p is null)
+            {
+                continue;
+            }
+
+            p.X = Math.Clamp(item.GetProperty("x").GetInt32(), 0, 200);
+            p.Y = Math.Clamp(item.GetProperty("y").GetInt32(), 0, 200);
+            p.W = Math.Clamp(item.GetProperty("w").GetInt32(), 1, 24);
+            p.H = Math.Clamp(item.GetProperty("h").GetInt32(), 1, 24);
+            changed++;
+        }
+
+        Log.Info($"Layout saved for {monitor.DeviceName}: {changed} widget(s).");
+        ConfigStore.Save(_config);
+    }
+
+    /// <summary>{type:"alarm", id, at: epoch-ms | null, text} — schedule (or cancel) a tray notification.</summary>
+    private void SetAlarm(JsonElement root)
+    {
+        string id = root.GetProperty("id").GetString() ?? "";
+        if (_alarms.Remove(id, out var old))
+        {
+            old.Dispose();
+        }
+
+        var at = root.GetProperty("at");
+        if (at.ValueKind != JsonValueKind.Number || id.Length is 0 or > 100)
+        {
+            return; // cancelled
+        }
+
+        string text = root.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "";
+        text = text.Length > 200 ? text[..200] : text;
+        long dueMs = at.GetInt64() - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        // A one-shot WinForms timer (not a polling loop); Interval must be ≥ 1 and fit an int.
+        var timer = new System.Windows.Forms.Timer { Interval = (int)Math.Clamp(dueMs, 1, int.MaxValue) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Dispose();
+            _alarms.Remove(id);
+            Log.Info($"Alarm '{id}' fired.");
+            _tray.ShowBalloonTip(10000, "Backdrop", text.Length > 0 ? text : "Timer finished", ToolTipIcon.Info);
+        };
+        _alarms[id] = timer;
+        timer.Start();
+        Log.Info($"Alarm '{id}' set for {TimeSpan.FromMilliseconds(Math.Max(dueMs, 0)):hh\\:mm\\:ss} from now.");
     }
 
     /// <summary>The wallpaper window covering a physical screen point (for mouse forwarding).</summary>
@@ -317,16 +456,44 @@ internal sealed class BackdropContext : ApplicationContext
             return;
         }
 
-        _settings = new SettingsForm(_config, Monitors.Enumerate());
-        _settings.Saved += (_, newConfig) =>
+        _settings = new SettingsForm(_config, _catalog, Monitors.Enumerate());
+        _settings.Saved += (_, result) =>
         {
-            _config = newConfig;
+            ApplySettings(result);
             ConfigStore.Save(_config);
             Reconcile(force: true, reason: "settings saved");
+            PushAllLayouts();
         };
         _settings.FormClosed += (_, _) => _settings = null;
         _settings.Show();
         _settings.Activate();
+    }
+
+    /// <summary>Merge the Settings dialog's result into the live config. Merging (instead of
+    /// replacing the config) keeps widget positions the user dragged while the dialog was open.</summary>
+    private void ApplySettings(SettingsResult result)
+    {
+        _config.Monitors = result.Monitors;
+        foreach (var (monitorId, choices) in result.Widgets)
+        {
+            var layout = _config.LayoutFor(monitorId, _catalog);
+            var wanted = choices.ToDictionary(c => c.WidgetId, StringComparer.Ordinal);
+            layout.Widgets.RemoveAll(p => _catalog.Find(p.WidgetId) is not null && !wanted.ContainsKey(p.WidgetId));
+            foreach (var choice in choices)
+            {
+                var p = layout.Widgets.FirstOrDefault(w => w.WidgetId == choice.WidgetId);
+                if (p is null && _catalog.Find(choice.WidgetId) is { } m)
+                {
+                    p = WidgetCatalog.NewPlacement(m);
+                    layout.Widgets.Add(p);
+                }
+
+                if (p is not null)
+                {
+                    p.Settings = choice.Settings;
+                }
+            }
+        }
     }
 
     private void DisposeAllWindows()
@@ -361,6 +528,12 @@ internal sealed class BackdropContext : ApplicationContext
         _displayTimer.Stop();
         _displayTimer.Dispose();
         _settings?.Close();
+        foreach (var t in _alarms.Values)
+        {
+            t.Dispose();
+        }
+
+        _alarms.Clear();
         _input.Dispose(); // unhook the mouse first: nothing must forward into windows being destroyed
         _foreground.Dispose();
         _parentWatcher?.Dispose();

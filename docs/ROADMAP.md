@@ -23,15 +23,15 @@ One phase per session. `/next-phase` picks the first phase with unchecked items.
 - [x] DPI-correct (PerMonitorV2), WM_DISPLAYCHANGE / hot-plug handling
 
 ## Phase 3 — Interactivity
-- [ ] Low-level mouse hook forwarding input only when desktop is foreground
-- [ ] Clickable button in widget page that calls back into the host
-- [ ] Pause rendering on fullscreen app/game and battery saver
+- [ ] Low-level mouse hook forwarding input only when desktop is foreground — built, awaiting owner check
+- [ ] Clickable button in widget page that calls back into the host — built, awaiting owner check
+- [ ] Pause rendering on fullscreen app/game and battery saver — built, awaiting owner check
 
 ## Phase 4 — Widget system
-- [ ] Widget manifest (id, name, entry, default size, settings schema) + loader
-- [ ] Grid layout saved per monitor; enable/disable in Settings
-- [ ] Timer widget (countdown + stopwatch)
-- [ ] Tracker widget (habit checkboxes / counters)
+- [ ] Widget manifest (id, name, entry, default size, settings schema) + loader — built, awaiting owner check
+- [ ] Grid layout saved per monitor; enable/disable in Settings — built, awaiting owner check
+- [ ] Timer widget (countdown + stopwatch) — built, awaiting owner check
+- [ ] Tracker widget (habit checkboxes / counters) — built, awaiting owner check
 
 ## Phase 5 — Usage monitor
 - [ ] Foreground tracking via SetWinEventHook(EVENT_SYSTEM_FOREGROUND) → SQLite
