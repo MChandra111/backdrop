@@ -1,0 +1,26 @@
+# .NET build output
+bin/
+obj/
+artifacts/
+*.user
+*.suo
+*.rsuser
+.vs/
+.vscode/
+.idea/
+TestResults/
+*.binlog
+
+# Node / widget builds (Phase 4+)
+node_modules/
+src/widgets/**/dist/
+
+# WebView2 user data folders if ever created next to the exe
+*.WebView2/
+
+# OS
+Thumbs.db
+desktop.ini
+
+# Claude Code: keep project commands/settings, ignore local-only settings
+.claude/settings.local.json

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- Explicit Windows SDK version: bare "net8.0-windows" means platform 7.0, which conflicts with
+         SupportedOSPlatformVersion below. 19041 also exposes WinRT APIs (toasts, Phase 7). -->
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <!-- Win10 1809+ floor; needed for PerMonitorV2 and WebView2 later. -->
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- DPI awareness is declared in app.manifest (applies before any code runs) and repeated in
+         Program.cs. WFAC010 warns about manifest DPI settings; we keep them on purpose. -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Backdrop.Host</RootNamespace>
+    <AssemblyName>Backdrop.Host</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Source generator: lists Win32 APIs in NativeMethods.txt, generates typed P/Invoke. -->
+    <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.106">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <AdditionalFiles Include="NativeMethods.txt" />
+  </ItemGroup>
+
+</Project>
