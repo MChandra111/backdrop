@@ -22,6 +22,11 @@ internal sealed class WallpaperWindow : Form
     private MonitorInfo _monitor;
     private CoreWebView2Controller? _controller;
     private bool _pageLoaded;
+    private bool _paused;
+    private bool _powerSaver;
+    private int _pingCount;
+    private HWND _renderWidget;
+    private bool _mouseInside;
 
     public WallpaperWindow(DesktopTarget target, MonitorInfo monitor, Task<CoreWebView2Environment> environment)
     {
@@ -116,6 +121,83 @@ internal sealed class WallpaperWindow : Form
         PostMonitorInfoToPage();
     }
 
+    /// <summary>
+    /// Paused = a fullscreen app covers this monitor, nobody can see us. Hide the WebView (stops
+    /// rendering) and suspend it (stops script timers, trims memory). Showing it again auto-resumes.
+    /// </summary>
+    public void SetPaused(bool paused)
+    {
+        if (paused == _paused)
+        {
+            return;
+        }
+
+        _paused = paused;
+        Log.Info($"{_monitor.DeviceName} {(paused ? "paused" : "resumed")}.");
+        ApplyPaused();
+    }
+
+    /// <summary>Battery saver on/off: the page throttles itself (stays visible, unlike pause).</summary>
+    public void SetPowerSaver(bool saver)
+    {
+        if (saver == _powerSaver)
+        {
+            return;
+        }
+
+        _powerSaver = saver;
+        PostPowerStateToPage();
+    }
+
+    /// <summary>
+    /// Re-posts a mouse event that the icon list view received to the WebView2's input window.
+    /// <paramref name="screen"/> is in physical screen pixels.
+    /// </summary>
+    public void ForwardMouse(uint msg, Point screen, bool leftDown)
+    {
+        if (_paused || _controller is null || IsDisposed)
+        {
+            return;
+        }
+
+        HWND widget = RenderWidget();
+        if (widget.IsNull)
+        {
+            return;
+        }
+
+        // Client coordinates of Chromium's input window (it sits at our 0,0, but ScreenToClient
+        // doesn't rely on that).
+        Span<Point> pt = [screen];
+        PInvoke.ScreenToClient(widget, ref pt[0]);
+
+        const nuint MK_LBUTTON = 0x0001;
+        nuint keys = leftDown ? MK_LBUTTON : 0;
+        nint lParam = (nint)((pt[0].Y & 0xFFFF) << 16 | (pt[0].X & 0xFFFF)); // MAKELPARAM(x, y)
+
+        // PostMessage (not Send): the render widget belongs to WebView2's browser process; posting
+        // never blocks our hook callback. Chromium handles these like real mouse input.
+        PInvoke.PostMessage(widget, msg, new WPARAM(keys), new LPARAM(lParam));
+        _mouseInside = true;
+    }
+
+    /// <summary>The cursor left the desktop (onto a window/taskbar): clear hover state in the page.</summary>
+    public void ForwardMouseLeave()
+    {
+        if (!_mouseInside || IsDisposed)
+        {
+            return;
+        }
+
+        _mouseInside = false;
+        HWND widget = RenderWidget();
+        if (!widget.IsNull)
+        {
+            const uint WM_MOUSELEAVE = 0x02A3;
+            PInvoke.PostMessage(widget, WM_MOUSELEAVE, default, default);
+        }
+    }
+
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
@@ -207,10 +289,17 @@ internal sealed class WallpaperWindow : Form
 #endif
             core.SetVirtualHostNameToFolderMapping(
                 VirtualHost, Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Deny);
+            core.WebMessageReceived += OnWebMessage;
             core.NavigationCompleted += (_, _) =>
             {
                 _pageLoaded = true;
+                _renderWidget = HWND.Null; // Chromium may have recreated its input window
                 PostMonitorInfoToPage();
+                PostPowerStateToPage();
+                if (_paused)
+                {
+                    ApplyPaused();
+                }
             };
             core.Navigate($"https://{VirtualHost}/index.html");
             Log.Info($"WebView2 ready on {_monitor.DeviceName} (runtime {env.BrowserVersionString}).");
@@ -229,7 +318,117 @@ internal sealed class WallpaperWindow : Form
             return;
         }
 
-        string json = JsonSerializer.Serialize(new { type = "monitor", display = _monitor.Number, scale = _monitor.Scale });
-        _controller.CoreWebView2.PostWebMessageAsJson(json);
+        Post(new { type = "monitor", display = _monitor.Number, scale = _monitor.Scale });
+    }
+
+    private void PostPowerStateToPage() => Post(new { type = "power", saver = _powerSaver });
+
+    private void Post(object message)
+    {
+        if (!_pageLoaded || _controller is null)
+        {
+            return;
+        }
+
+        _controller.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
+    }
+
+    private async void ApplyPaused()
+    {
+        // async void is acceptable here: it's a fire-and-forget UI-thread handler and every
+        // exception is caught below.
+        var controller = _controller;
+        if (controller is null)
+        {
+            return; // InitializeWebViewAsync applies the state once the page has loaded
+        }
+
+        try
+        {
+            if (!_paused)
+            {
+                controller.IsVisible = true; // also resumes a suspended WebView
+                return;
+            }
+
+            controller.IsVisible = false; // TrySuspendAsync requires the WebView to be hidden
+            bool suspended = await controller.CoreWebView2.TrySuspendAsync();
+            if (!suspended && _paused)
+            {
+                Log.Info($"{_monitor.DeviceName}: WebView2 declined to suspend (hidden only).");
+            }
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Disposed mid-await (monitor removed / Explorer restart) or resumed meanwhile.
+            Log.Error($"{_monitor.DeviceName}: pause/resume failed", ex);
+        }
+    }
+
+    /// <summary>Messages from the page (window.chrome.webview.postMessage).</summary>
+    private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        // Only trust our own local content. Today nothing else can load, but widgets may embed
+        // third-party frames later; this keeps them from driving the host.
+        if (!e.Source.StartsWith($"https://{VirtualHost}/", StringComparison.OrdinalIgnoreCase))
+        {
+            Log.Error($"Ignored web message from unexpected origin {e.Source}.");
+            return;
+        }
+
+        string type;
+        try
+        {
+            using var doc = JsonDocument.Parse(e.WebMessageAsJson);
+            type = doc.RootElement.TryGetProperty("type", out var t) ? t.GetString() ?? "" : "";
+        }
+        catch (JsonException)
+        {
+            Log.Error("Ignored malformed web message.");
+            return;
+        }
+
+        switch (type)
+        {
+            case "ping":
+                _pingCount++;
+                Log.Info($"{_monitor.DeviceName}: ping #{_pingCount} from page.");
+                Post(new { type = "pong", count = _pingCount, display = _monitor.Number });
+                break;
+            default:
+                Log.Info($"{_monitor.DeviceName}: unknown web message type '{type}'.");
+                break;
+        }
+    }
+
+    /// <summary>Chromium's input window inside our WebView ("Chrome_RenderWidgetHostHWND").</summary>
+    private HWND RenderWidget()
+    {
+        if (!_renderWidget.IsNull && PInvoke.IsWindow(_renderWidget))
+        {
+            return _renderWidget;
+        }
+
+        // The WebView2 controller creates a small tree of child windows (owned by its browser
+        // process) under our HWND; the render widget is a descendant, so search recursively.
+        HWND found = HWND.Null;
+        PInvoke.EnumChildWindows((HWND)Handle, (hwnd, _) =>
+        {
+            if (Win32Text.ClassName(hwnd) == "Chrome_RenderWidgetHostHWND")
+            {
+                found = hwnd;
+                return false;
+            }
+
+            return true;
+        }, default);
+
+        _renderWidget = found;
+        if (found.IsNull)
+        {
+            Log.Info($"{_monitor.DeviceName}: render widget window not found yet.");
+        }
+
+        return found;
     }
 }

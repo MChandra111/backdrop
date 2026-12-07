@@ -33,6 +33,9 @@ internal sealed class BackdropContext : ApplicationContext
     private bool _pendingForce;
     private ParentWatcher? _parentWatcher;
     private int _attempts;
+    private readonly ForegroundWatcher _foreground;
+    private readonly DesktopInput _input;
+    private bool _simulatedBatterySaver;
 
     public BackdropContext()
     {
@@ -44,6 +47,16 @@ internal sealed class BackdropContext : ApplicationContext
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Settings…", null, (_, _) => OpenSettings());
+#if DEBUG
+        // A desktop PC without a battery can't enable battery saver; this exercises the same path.
+        var simulate = new ToolStripMenuItem("Simulate battery saver (debug)") { CheckOnClick = true };
+        simulate.CheckedChanged += (_, _) =>
+        {
+            _simulatedBatterySaver = simulate.Checked;
+            ApplyPowerState();
+        };
+        menu.Items.Add(simulate);
+#endif
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Quit Backdrop", null, (_, _) => ExitThread());
 
@@ -92,7 +105,14 @@ internal sealed class BackdropContext : ApplicationContext
                 $"The Settings hotkey {_config.Hotkey} is unavailable. Use the tray icon instead.", ToolTipIcon.Warning);
         }
 
+        _messages.BatterySaverChanged += (_, _) => ApplyPowerState();
+
+        _input = new DesktopInput(WindowAt);
+        _foreground = new ForegroundWatcher();
+        _foreground.Changed += (_, _) => ApplyForegroundState();
+
         StartAttach();
+        ApplyForegroundState();
     }
 
     /// <summary>
@@ -230,12 +250,57 @@ internal sealed class BackdropContext : ApplicationContext
             if (window.AttachAndShow())
             {
                 _windows[monitor.Id] = window;
+                ApplyStateTo(window);
             }
             else
             {
                 DisposeWindow(window);
             }
         }
+    }
+
+    private bool BatterySaver => _messages.BatterySaverOn || _simulatedBatterySaver;
+
+    /// <summary>Mouse hook only while the desktop is active; pause the monitor a fullscreen app covers.</summary>
+    private void ApplyForegroundState()
+    {
+        var state = _foreground.State;
+        _input.Enabled = state.DesktopForeground && _windows.Count > 0;
+        foreach (var w in _windows.Values)
+        {
+            w.SetPaused(state.FullscreenMonitor == w.Monitor.Bounds);
+        }
+    }
+
+    private void ApplyPowerState()
+    {
+        bool saver = BatterySaver;
+        Log.Info($"Power saver mode {(saver ? "on" : "off")} (simulated={_simulatedBatterySaver}).");
+        foreach (var w in _windows.Values)
+        {
+            w.SetPowerSaver(saver);
+        }
+    }
+
+    private void ApplyStateTo(WallpaperWindow window)
+    {
+        window.SetPaused(_foreground.State.FullscreenMonitor == window.Monitor.Bounds);
+        window.SetPowerSaver(BatterySaver);
+        _input.Enabled = _foreground.State.DesktopForeground;
+    }
+
+    /// <summary>The wallpaper window covering a physical screen point (for mouse forwarding).</summary>
+    private WallpaperWindow? WindowAt(Point screen)
+    {
+        foreach (var w in _windows.Values)
+        {
+            if (w.Monitor.Bounds.Contains(screen))
+            {
+                return w;
+            }
+        }
+
+        return null;
     }
 
     private void OpenSettings()
@@ -296,6 +361,8 @@ internal sealed class BackdropContext : ApplicationContext
         _displayTimer.Stop();
         _displayTimer.Dispose();
         _settings?.Close();
+        _input.Dispose(); // unhook the mouse first: nothing must forward into windows being destroyed
+        _foreground.Dispose();
         _parentWatcher?.Dispose();
         _messages.Dispose();
         DisposeAllWindows();

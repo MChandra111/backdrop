@@ -1,0 +1,156 @@
+using Windows.Win32;
+using Windows.Win32.Foundation;
+using Windows.Win32.Graphics.Gdi;
+using Windows.Win32.UI.Accessibility;
+
+namespace Backdrop.Host;
+
+/// <summary>What the foreground window means for us.</summary>
+/// <param name="DesktopForeground">The desktop itself is the active window (user clicked it).</param>
+/// <param name="FullscreenMonitor">Bounds of the monitor fully covered by the foreground window, or null.</param>
+internal readonly record struct ForegroundState(bool DesktopForeground, Rectangle? FullscreenMonitor);
+
+/// <summary>
+/// Tracks the foreground window with WinEvent hooks (no polling) and reports whether the desktop is
+/// active and whether a fullscreen app covers a monitor.
+/// </summary>
+internal sealed class ForegroundWatcher : IDisposable
+{
+    private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    private const uint EVENT_SYSTEM_MINIMIZEEND = 0x0017;
+    private const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+    private const int OBJID_WINDOW = 0;
+
+    // Full-monitor shell surfaces that are not "an app the user is watching": pausing under them
+    // would make the wallpaper blink (Task View / Alt-Tab draw a live desktop behind themselves).
+    private static readonly HashSet<string> s_shellClasses = new(StringComparer.Ordinal)
+    {
+        "Shell_TrayWnd", "Shell_SecondaryTrayWnd", "MultitaskingViewFrame", "ForegroundStaging",
+        "XamlExplorerHostIslandWindow", "Windows.UI.Core.CoreWindow", "TaskSwitcherWnd",
+    };
+
+    // Delegates referenced from fields so the GC can't collect them while Windows still calls them.
+    private readonly WINEVENTPROC _foregroundProc;
+    private readonly WINEVENTPROC _locationProc;
+    private readonly UnhookWinEventSafeHandle? _foregroundHook;
+    private UnhookWinEventSafeHandle? _locationHook;
+    private uint _locationThread;
+    private HWND _foreground;
+    private ForegroundState _state;
+
+    public ForegroundWatcher()
+    {
+        _foregroundProc = OnForegroundEvent;
+        _locationProc = OnLocationEvent;
+
+        // Global (all processes), out-of-context: delivered through our own message loop, nothing
+        // injected anywhere. Foreground changes are rare (a few per second at most while Alt-Tabbing).
+        // MINIMIZEEND too: restoring a window doesn't always re-send FOREGROUND for it.
+        // Own process NOT skipped: when our Settings window is active the desktop isn't.
+        _foregroundHook = PInvoke.SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_MINIMIZEEND,
+            null, _foregroundProc, 0, 0, PInvoke.WINEVENT_OUTOFCONTEXT);
+        if (_foregroundHook is null || _foregroundHook.IsInvalid)
+        {
+            Log.Error("SetWinEventHook(FOREGROUND) failed; interactivity and fullscreen pause disabled.");
+        }
+
+        Track(PInvoke.GetForegroundWindow());
+    }
+
+    /// <summary>Raised on the UI thread when <see cref="State"/> changes.</summary>
+    public event EventHandler<ForegroundState>? Changed;
+
+    public ForegroundState State => _state;
+
+    public void Dispose()
+    {
+        _locationHook?.Dispose();
+        _foregroundHook?.Dispose();
+    }
+
+    private void OnForegroundEvent(HWINEVENTHOOK hook, uint evt, HWND hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        // The FOREGROUND..MINIMIZEEND range also contains menu/drag/scroll events we don't want;
+        // whatever fired, the truth is GetForegroundWindow().
+        if (evt is EVENT_SYSTEM_FOREGROUND or EVENT_SYSTEM_MINIMIZEEND)
+        {
+            Track(PInvoke.GetForegroundWindow());
+        }
+    }
+
+    private void OnLocationEvent(HWINEVENTHOOK hook, uint evt, HWND hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        // F11 in a browser / a game switching to fullscreen changes size without changing focus.
+        if (hwnd == _foreground && idObject == OBJID_WINDOW)
+        {
+            Evaluate();
+        }
+    }
+
+    private unsafe void Track(HWND foreground)
+    {
+        _foreground = foreground;
+
+        // Watch size changes of the foreground window only: scope the LOCATIONCHANGE hook to its
+        // thread (re-scoped on every foreground change) so we don't see every window moving and
+        // the cursor's own location events system-wide.
+        uint pid = 0;
+        uint thread = foreground.IsNull ? 0 : PInvoke.GetWindowThreadProcessId(foreground, &pid);
+        if (thread != _locationThread)
+        {
+            _locationHook?.Dispose();
+            _locationHook = null;
+            _locationThread = thread;
+            if (thread != 0)
+            {
+                _locationHook = PInvoke.SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_LOCATIONCHANGE,
+                    null, _locationProc, pid, thread, PInvoke.WINEVENT_OUTOFCONTEXT);
+            }
+        }
+
+        Evaluate();
+    }
+
+    private void Evaluate()
+    {
+        HWND fg = _foreground;
+        bool desktop = DesktopAttacher.IsDesktopWindow(fg);
+        Rectangle? fullscreen = desktop ? null : FullscreenMonitorOf(fg);
+
+        var state = new ForegroundState(desktop, fullscreen);
+        if (state != _state)
+        {
+            _state = state;
+            Log.Info($"Foreground: desktop={desktop}, fullscreen={(fullscreen is { } r ? r.ToString() : "none")} " +
+                     $"(class {Win32Text.ClassName(fg)}).");
+            Changed?.Invoke(this, state);
+        }
+    }
+
+    private static Rectangle? FullscreenMonitorOf(HWND hwnd)
+    {
+        if (hwnd.IsNull || !PInvoke.IsWindowVisible(hwnd) || PInvoke.IsIconic(hwnd)
+            || s_shellClasses.Contains(Win32Text.ClassName(hwnd)))
+        {
+            return null;
+        }
+
+        if (!PInvoke.GetWindowRect(hwnd, out RECT w))
+        {
+            return null;
+        }
+
+        // Physical pixels on both sides (we're PerMonitorV2-aware).
+        var info = new MONITORINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MONITORINFO>() };
+        HMONITOR monitor = PInvoke.MonitorFromWindow(hwnd, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTONULL);
+        if (monitor.Value == default || !PInvoke.GetMonitorInfo(monitor, ref info))
+        {
+            return null;
+        }
+
+        RECT m = info.rcMonitor;
+        // ">=" not "==": fullscreen games/borderless windows often overhang by a few pixels.
+        bool covers = w.left <= m.left && w.top <= m.top && w.right >= m.right && w.bottom >= m.bottom;
+        return covers ? Rectangle.FromLTRB(m.left, m.top, m.right, m.bottom) : null;
+    }
+}

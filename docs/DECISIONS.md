@@ -25,3 +25,9 @@ One line each: date — decision — why.
 - 2026-12-07 — Refresh wallpaper whenever a window is removed — WorkerW otherwise leaves the area black.
 - 2026-12-07 — config.json: camelCase, atomic tmp+move save, corrupt → .bad + defaults; unplugged selected monitors kept — survives undocking.
 - 2026-12-07 — Settings hotkey via RegisterHotKey on the hidden MessageWindow (ShellWatcher renamed), default Ctrl+Alt+B, JSON-editable — no hook needed; failure → tray balloon.
+- 2026-12-07 — Mouse forwarding = WH_MOUSE_LL hook, installed only while the desktop is foreground, PostMessage to WebView2's Chrome_RenderWidgetHostHWND — icon list view covers us; hook costs nothing while other apps are active; CompositionController would mean rewriting hosting.
+- 2026-12-07 — Forward only when WindowFromPoint is the desktop icon list view; left button + move only — windows over the desktop and the taskbar keep their input; right-click keeps Explorer's menu.
+- 2026-12-07 — Foreground via WinEvent FOREGROUND hook + LOCATIONCHANGE scoped to the foreground window's thread — catches F11/game fullscreen toggles without polling.
+- 2026-12-07 — Fullscreen pauses only the covered monitor: controller.IsVisible=false + TrySuspendAsync — other monitors stay live; suspend stops timers and trims memory.
+- 2026-12-07 — Battery saver (RegisterPowerSettingNotification GUID_POWER_SAVING_STATUS) throttles the page via {type:"power"} instead of hiding — hiding would show a black desktop. DEBUG tray item simulates it.
+- 2026-12-07 — Page→host messages accepted only from https://backdrop.invalid/ and dispatched by "type" — base for widget messages.

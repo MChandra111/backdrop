@@ -33,3 +33,23 @@ WINEVENT_OUTOFCONTEXT
 WINEVENT_SKIPOWNPROCESS
 // Wallpaper refresh on quit
 SystemParametersInfo
+// Phase 3: mouse forwarding (DesktopInput.cs)
+SetWindowsHookEx
+UnhookWindowsHookEx
+CallNextHookEx
+GetModuleHandle
+MSLLHOOKSTRUCT
+WindowFromPoint
+EnumChildWindows
+GetClassName
+PostMessage
+ScreenToClient
+// Phase 3: foreground / fullscreen detection (ForegroundWatcher.cs)
+GetForegroundWindow
+GetWindowRect
+IsIconic
+IsWindowVisible
+MonitorFromWindow
+// Phase 3: battery saver notification (MessageWindow.cs)
+RegisterPowerSettingNotification
+UnregisterPowerSettingNotification

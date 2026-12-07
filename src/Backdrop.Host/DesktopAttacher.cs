@@ -99,6 +99,36 @@ internal static class DesktopAttacher
             SEND_MESSAGE_TIMEOUT_FLAGS.SMTO_NORMAL, 1000, null);
     }
 
+    /// <summary>
+    /// True if <paramref name="hwnd"/> is the desktop itself (the top-level window hosting the
+    /// icons). Clicking empty desktop makes this window the foreground window.
+    /// </summary>
+    public static bool IsDesktopWindow(HWND hwnd)
+    {
+        if (hwnd.IsNull)
+        {
+            return false;
+        }
+
+        string cls = Win32Text.ClassName(hwnd);
+        return (cls == "Progman" || cls == "WorkerW")
+               && !PInvoke.FindWindowEx(hwnd, HWND.Null, "SHELLDLL_DefView", null).IsNull;
+    }
+
+    /// <summary>The icon list view (SysListView32 inside SHELLDLL_DefView): the window that is
+    /// actually under the cursor wherever the desktop is visible.</summary>
+    public static HWND FindIconListView()
+    {
+        HWND host = FindDefViewHost();
+        if (host.IsNull)
+        {
+            return HWND.Null;
+        }
+
+        HWND defView = PInvoke.FindWindowEx(host, HWND.Null, "SHELLDLL_DefView", null);
+        return defView.IsNull ? HWND.Null : PInvoke.FindWindowEx(defView, HWND.Null, "SysListView32", null);
+    }
+
     /// <summary>Returns the top-level window whose direct child is SHELLDLL_DefView.</summary>
     private static HWND FindDefViewHost()
     {

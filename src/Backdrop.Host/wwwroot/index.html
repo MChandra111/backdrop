@@ -42,6 +42,27 @@
       font-size: 14px;
       opacity: 0.45;
     }
+    .ping {
+      position: absolute;
+      left: 50%;
+      top: 68%;
+      transform: translateX(-50%);
+      text-align: center;
+    }
+    .ping button {
+      font: inherit;
+      font-size: 18px;
+      padding: 0.5em 1.4em;
+      color: inherit;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    /* Visible hover/pressed states prove that forwarded mouse moves and clicks arrive. */
+    .ping button:hover { background: rgba(255, 255, 255, 0.18); }
+    .ping button:active { background: rgba(120, 170, 255, 0.45); }
+    .ping .reply { margin-top: 0.6em; font-size: 15px; opacity: 0.7; min-height: 1.2em; }
   </style>
 </head>
 <body>
@@ -49,30 +70,57 @@
     <div class="time" id="time"></div>
     <div class="date" id="date"></div>
   </div>
+  <div class="ping">
+    <button id="pingBtn" type="button">Ping host</button>
+    <div class="reply" id="reply"></div>
+  </div>
   <div class="monitor" id="monitor"></div>
   <script>
-    // Host → page: which monitor this window covers (sent on load and after display changes).
+    const timeEl = document.getElementById("time");
+    const dateEl = document.getElementById("date");
+    const fmtSeconds = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const fmtMinutes = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
+    const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+    let powerSaver = false;
+    let timer = 0;
+
+    // Normal: one update per second, just after each second boundary.
+    // Battery saver: drop the seconds and update once a minute.
+    // No requestAnimationFrame / CSS animation: the page is idle between ticks.
+    function tick() {
+      clearTimeout(timer);
+      const now = new Date();
+      timeEl.textContent = (powerSaver ? fmtMinutes : fmtSeconds).format(now);
+      dateEl.textContent = dateFmt.format(now);
+      const delay = powerSaver
+        ? 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 5
+        : 1000 - now.getMilliseconds() + 5;
+      timer = setTimeout(tick, delay);
+    }
+    tick();
+
+    // Host -> page messages.
     window.chrome?.webview?.addEventListener("message", (e) => {
-      if (e.data?.type === "monitor") {
-        document.getElementById("monitor").textContent =
-          `Display ${e.data.display} · ${Math.round(e.data.scale * 100)}%`;
+      const msg = e.data;
+      switch (msg?.type) {
+        case "monitor":
+          document.getElementById("monitor").textContent =
+            `Display ${msg.display} · ${Math.round(msg.scale * 100)}%`;
+          break;
+        case "power":
+          powerSaver = !!msg.saver;
+          tick();
+          break;
+        case "pong":
+          document.getElementById("reply").textContent = `Host replied #${msg.count} (Display ${msg.display})`;
+          break;
       }
     });
 
-    const timeEl = document.getElementById("time");
-    const dateEl = document.getElementById("date");
-    const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-
-    // One update per second, scheduled for just after the next second boundary.
-    // No requestAnimationFrame / CSS animation: the page is idle between ticks.
-    function tick() {
-      const now = new Date();
-      timeEl.textContent = timeFmt.format(now);
-      dateEl.textContent = dateFmt.format(now);
-      setTimeout(tick, 1000 - now.getMilliseconds() + 5);
-    }
-    tick();
+    // Page -> host.
+    document.getElementById("pingBtn").addEventListener("click", () => {
+      window.chrome?.webview?.postMessage({ type: "ping" });
+    });
   </script>
 </body>
 </html>
