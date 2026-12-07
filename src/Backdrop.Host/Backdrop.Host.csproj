@@ -18,6 +18,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- WebView2 WinForms control + CoreWebView2 API. Uses the machine's Evergreen runtime
+         (checked at startup in WebView2Check.cs); nothing browser-sized ships with us. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <!-- Source generator: lists Win32 APIs in NativeMethods.txt, generates typed P/Invoke. -->
     <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.106">
       <PrivateAssets>all</PrivateAssets>
@@ -28,5 +31,18 @@
   <ItemGroup>
     <AdditionalFiles Include="NativeMethods.txt" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- Static web content served to WebView2 via a virtual host name (see WallpaperWindow.cs). -->
+    <None Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The WebView2 package always references its WPF assembly, which drags in WindowsBase 5.0 and
+       causes MSB3277 in a WinForms-only app. We never use it, so drop that reference. -->
+  <Target Name="DropWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
 
 </Project>

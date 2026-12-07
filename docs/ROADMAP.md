@@ -9,12 +9,12 @@ One phase per session. `/next-phase` picks the first phase with unchecked items.
 - [x] `.claude/commands/next-phase.md`
 
 ## Phase 1 — Wallpaper core
-- [ ] WebView2 runtime check at startup (offer bootstrapper if missing)
-- [ ] Attach a WebView2 window to WorkerW on the primary monitor (Win10 22H2 path)
-- [ ] Static HTML page with a clock renders behind desktop icons
-- [ ] Tray icon with Quit; no window in alt-tab or taskbar
-- [ ] Survives Explorer restart (TaskbarCreated → re-attach)
-- [ ] Separate Windows 11 24H2+ code path (detect layout)
+- [x] WebView2 runtime check at startup (offer bootstrapper if missing)
+- [x] Attach a WebView2 window to WorkerW on the primary monitor (Win10 22H2 path)
+- [x] Static HTML page with a clock renders behind desktop icons
+- [x] Tray icon with Quit; no window in alt-tab or taskbar
+- [x] Survives Explorer restart (TaskbarCreated → re-attach)
+- [x] Separate Windows 11 24H2+ code path (detect layout) — implemented, UNTESTED on Win11
 
 ## Phase 2 — Multi-monitor + Settings
 - [ ] Settings window from tray + global hotkey

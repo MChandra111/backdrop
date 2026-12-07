@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Backdrop</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 30% 20%, #1f2a44 0%, #0d1220 60%, #05070d 100%);
+      color: #e8ecf4;
+      font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+      user-select: none;
+      cursor: default;
+    }
+    .clock {
+      position: absolute;
+      left: 50%;
+      top: 42%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+    .time {
+      font-size: clamp(64px, 11vw, 220px);
+      font-weight: 200;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+    .date {
+      margin-top: 0.6em;
+      font-size: clamp(18px, 2vw, 40px);
+      font-weight: 300;
+      opacity: 0.7;
+    }
+  </style>
+</head>
+<body>
+  <div class="clock">
+    <div class="time" id="time"></div>
+    <div class="date" id="date"></div>
+  </div>
+  <script>
+    const timeEl = document.getElementById("time");
+    const dateEl = document.getElementById("date");
+    const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
+    // One update per second, scheduled for just after the next second boundary.
+    // No requestAnimationFrame / CSS animation: the page is idle between ticks.
+    function tick() {
+      const now = new Date();
+      timeEl.textContent = timeFmt.format(now);
+      dateEl.textContent = dateFmt.format(now);
+      setTimeout(tick, 1000 - now.getMilliseconds() + 5);
+    }
+    tick();
+  </script>
+</body>
+</html>

@@ -58,14 +58,22 @@ If a build fails: read only the error lines (`dotnet build 2>&1 | Select-String 
 - TFM is `net8.0-windows10.0.19041.0` (bare `net8.0-windows` = platform 7.0 → NETSDK1135).
 - A ".NET Host" (~500 MB) left after building is the Roslyn compiler server (VBCSCompiler),
   not Backdrop. Run `dotnet build-server shutdown` before measuring memory.
+- CsWin32: enums no listed API uses (e.g. WINDOW_STYLE) must be listed in NativeMethods.txt,
+  else you hit WinForms' internal copies (CS0122).
+- WebView2 package always references its WPF dll → MSB3277; csproj target `DropWebView2Wpf` removes it.
+- Runtime log: `%LOCALAPPDATA%\Backdrop\backdrop.log` — read it first when debugging.
 
 ## Win32 gotchas / constraints
 - Wallpaper attach: send 0x052C to Progman, find WorkerW, parent to it.
   PRIMARY TARGET Windows 10 22H2 (classic: WorkerW is a sibling top-level window after the
   one hosting SHELLDLL_DefView). Windows 11 24H2+ has a different hierarchy → separate code
-  path; verify on Win10 first.
+  path (child of Progman below DefView + WS_EX_LAYERED alpha 255; untested). Detection is
+  structural in `DesktopAttacher.FindTarget`.
+- WinForms puts a WS_CHILD Form under its hidden parking window (ignores CreateParams.Parent):
+  always SetParent explicitly after the handle exists.
 - Lively Wallpaper is GPL: study its approach for reference only, never copy code.
-- Re-attach on Explorer restart via the registered "TaskbarCreated" message.
+- Re-attach on Explorer restart via the registered "TaskbarCreated" message. Don't do work inside
+  that broadcast (Post it); disposing the orphaned WebView2 throws — catch, discard, rebuild.
 - Multi-monitor: virtual-screen coordinates can be negative; handle WM_DISPLAYCHANGE/WM_DPICHANGED.
 - WebView2: check Evergreen runtime at startup; if missing, offer the bootstrapper, don't crash.
 - Mouse forwarding (low-level hook) only when the desktop is foreground.

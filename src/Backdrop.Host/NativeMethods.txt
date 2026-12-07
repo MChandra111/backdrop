@@ -1,0 +1,20 @@
+// Desktop attach (DesktopAttacher.cs)
+FindWindow
+FindWindowEx
+EnumWindows
+GetParent
+IsWindow
+SendMessageTimeout
+SetParent
+SetWindowPos
+GetWindowLong
+SetWindowLong
+SetLayeredWindowAttributes
+MapWindowPoints
+// Listed explicitly: no API above takes them, and WinForms' own internal copies are inaccessible.
+WINDOW_STYLE
+WINDOW_EX_STYLE
+// Explorer restart (ShellWatcher.cs)
+RegisterWindowMessage
+// Wallpaper refresh on quit
+SystemParametersInfo
