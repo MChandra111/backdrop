@@ -32,7 +32,7 @@ ROADMAP items are annotated "built, awaiting owner check" instead of ticked.
    red and reverts; Done. Restart → positions kept.
 6. Settings (Ctrl+Alt+B) → "Widgets on:" per monitor: untick Timer → disappears; select Habit
    tracker, change Items to `Water:count:6; Walk:check` → Save → widget updates.
-7. Fullscreen YouTube (F11) on Display 1 → log "\.\DISPLAY1 paused"; Task Manager renderer ~0% CPU;
+7. Fullscreen YouTube (F11) on Display 1 → a log line ending "DISPLAY1 paused."; Task Manager renderer ~0% CPU;
    Display 2 still ticking; exit → "resumed", clock correct.
 8. Tray → "Simulate battery saver (debug)" → clock drops seconds; untick → back.
 9. Idle CPU < 1% with desktop focused (hook on) and with another app focused.
