@@ -56,10 +56,10 @@ items are refined by the session that builds them.
 - [x] Day bar widget: day bar with now-marker, anchors from Settings, "N min until X", one heads-up alarm
 - [x] Habit tracker: forgiving 7-day dots ("5/7"), no streaks or resets
 - [x] Widget guide + README updated
-- [ ] Owner's visual check of all widgets on the real wallpaper (first step of Phase 7)
 
 ## Phase 7 — Visual design pass (with the owner)
 Function first was the rule so far; this phase makes it look good before more features land.
+- [ ] Owner runs the test checklist in docs/PROGRESS.md (functional check of Phases 5–6 on the real desktop)
 - [ ] Visual direction agreed with the owner (palette, typography, widget chrome, density)
 - [ ] Shared widget styles / design tokens applied to every widget and the dashboard
 - [ ] Settings window, block overlay and pause dialog restyled to match
