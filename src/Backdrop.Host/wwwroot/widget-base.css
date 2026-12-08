@@ -1,43 +1,66 @@
-/* Shared base style, loaded into every widget's shadow root before the widget's own CSS. */
+/* Shared base style, loaded into every widget's shadow root before the widget's own CSS.
+   Colours, fonts and sizes come from the design tokens on :root in dashboard.css (custom
+   properties inherit through the shadow boundary; `all: initial` below does not reset them). */
 :host { all: initial; }
 
 .root {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  padding: 14px 16px;
-  border-radius: 10px;
-  background: rgba(10, 14, 26, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  color: #e8ecf4;
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  padding: var(--pad);
+  border-radius: var(--radius);
+  background: var(--card);
+  border: 1px solid var(--card-edge);
+  color: var(--ink-1);
+  font-family: var(--font-ui);
   font-size: 15px;
+  line-height: 1.35;
   overflow: hidden;
   user-select: none;
   cursor: default;
 }
 
+/* The "instrument" corner mark. A widget without a panel (the clock) sets .bare. */
+.root::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  width: 14px;
+  height: 14px;
+  border-left: 2px solid var(--accent);
+  border-top: 2px solid var(--accent);
+  pointer-events: none;
+}
+.root.bare { background: none; border: none; }
+.root.bare::before { display: none; }
+
+/* Widget label: small mono, lowercase, dim — reads as a gauge label, not a heading. */
 .title {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  opacity: 0.55;
-  margin-bottom: 8px;
+  font: 500 13px var(--font-num);
+  text-transform: lowercase;
+  letter-spacing: 0.02em;
+  color: var(--ink-2);
+  margin-bottom: 10px;
 }
 
 button {
-  font: inherit;
-  color: inherit;
-  padding: 0.3em 0.8em;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 6px;
+  font: 500 13px var(--font-ui);
+  color: var(--ink-1);
+  padding: 0.35em 0.9em;
+  background: transparent;
+  border: 1px solid var(--edge-strong);
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
-button:hover { background: rgba(255, 255, 255, 0.18); }
-button:active { background: rgba(120, 170, 255, 0.45); }
+button:hover { background: var(--fill-3); }
+button:active { background: var(--accent-soft); }
 button:disabled { opacity: 0.35; cursor: default; }
-button.primary { background: rgba(120, 170, 255, 0.25); border-color: rgba(120, 170, 255, 0.5); }
+button.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+button.primary:hover { filter: brightness(1.1); }
 
-.num { font-variant-numeric: tabular-nums; }
+.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+
+/* Thin scrollbars that don't shout (Kanban columns). */
+* { scrollbar-width: thin; scrollbar-color: var(--rail-fill) transparent; }
