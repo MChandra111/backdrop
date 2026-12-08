@@ -10,16 +10,18 @@
         transition: transform 0.25s linear; }
 .root.break .ring { stroke: rgba(140, 220, 160, 0.9); }
 .root.break .disc { fill: rgba(140, 220, 160, 0.16); }
-.root.done .ring { stroke: #ffd27a; }
 
 .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .display { font-size: 26px; font-weight: 300; line-height: 1.1; }
-.root.done .display { color: #ffd27a; }
 .caption { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.55; }
 
-.side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
-.tabs { display: flex; gap: 6px; }
-.tabs button { padding: 0.15em 0.7em; font-size: 13px; }
-.tabs button.active { background: rgba(120, 170, 255, 0.3); border-color: rgba(120, 170, 255, 0.55); }
+.root.idle .ring { stroke: rgba(120, 170, 255, 0.5); }
+
+.side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.side .title { margin-bottom: 0; }
+.dots { display: flex; gap: 6px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.35); box-sizing: border-box; }
+.dot.done { background: rgba(255, 120, 100, 0.9); border-color: transparent; }
+.dot.current { border-color: rgba(255, 120, 100, 0.9); }
+.today { font-size: 13px; opacity: 0.7; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }
-.row button.preset { min-width: 2.6em; }

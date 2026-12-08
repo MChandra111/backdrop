@@ -13,7 +13,7 @@ src/widgets/<id>/
 manifest.json:
 ```json
 {
-  "id": "timer", "name": "Timer", "entry": "widget.js", "style": "widget.css",
+  "id": "timer", "name": "Pomodoro", "entry": "widget.js", "style": "widget.css",
   "defaultSize": { "w": 3, "h": 2 },          // grid cells (96 CSS px + 12 px gap)
   "defaultEnabled": true,                       // on new monitors
   "settings": [ { "key": "defaultMinutes", "label": "Countdown minutes",
@@ -23,10 +23,11 @@ manifest.json:
 
 `ctx` (see `makeContext` in dashboard.js): `instanceId`, `settings` (defaults merged with the user's
 values from Settings), `powerSaver` + `onPowerChange(fn)`, `storage.get/set` (per-instance, persisted
-in WebView2 localStorage), `setAlarm(epochMs | null, text)` (tray notification from the host),
+in WebView2 localStorage), `setAlarm(epochMs | null, text)` or `setAlarm([{at, text}, …])` (tray notifications from the host, ≤ 32 per
+instance; each call replaces the instance's alarms — see timer/ for a chain of phase ends),
 `onUsage(fn)` + `requestUsage()` (today's per-app foreground time from the host; see screentime/),
 `prompt(title, placeholder) → Promise<string | null>` (a one-line text input dialog shown by the
-host — the only way to get typed text, see focus/; null when cancelled or empty, ≤ 200 chars).
+host — the only way to get typed text, see kanban/; null when cancelled or empty, ≤ 200 chars).
 
 Rules: plain JS, no build step; no network; keep idle CPU at zero (timers only while something
 changes, coarser when `ctx.powerSaver`). Keyboard input is not forwarded to the wallpaper — mouse only.

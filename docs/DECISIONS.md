@@ -58,3 +58,7 @@ One line each: date — decision — why.
 - 2026-12-07 — Timer never forces breaks: at zero the user picks Keep going (stopwatch continues from the focus time) / Break 5 / Stop; stored Phase 4 timer state is migrated on load.
 - 2026-12-07 — Day bar redraws on minute boundaries (5 min under battery saver) and keeps exactly one host alarm, re-sent only when its target changes; neutral wording, no "behind" messaging.
 - 2026-12-07 — Habit tracker shows done-N-of-last-7 dots instead of streaks — progress without resets or red misses.
+- 2026-12-08 — Phase 6b: Focus and Habit tracker widgets removed — owner preference after using them; saved placements are dropped on the next Settings save.
+- 2026-12-08 — Kanban board (WIP limit on Doing, default 2) instead of an Eisenhower matrix — owner choice; drag plus hover ◀ ▶ buttons since only mouse input reaches the wallpaper.
+- 2026-12-08 — Timer became a classic auto-advancing Pomodoro (stopwatch dropped, stops after the long break by default) — owner choice; supersedes "Timer never forces breaks".
+- 2026-12-08 — Pomodoro state is an anchor (phase index + start time) and the current phase is derived from it, so a suspended page catches up; upcoming phase ends go to the host as an alarm chain (≤ 32 one-shot timers per widget instance, each call replaces the list) — page timers stop while suspended.

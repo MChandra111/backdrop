@@ -1,0 +1,49 @@
+.root { padding: 12px; }
+.board { display: flex; gap: 10px; height: 100%; }
+
+.col { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 8px;
+       background: rgba(255, 255, 255, 0.04); border: 1px solid transparent; padding: 8px; }
+.col.over { border-color: rgba(120, 170, 255, 0.6); background: rgba(120, 170, 255, 0.08); }
+.col.doing.full .meta { color: #ffd27a; }
+
+.head { display: flex; align-items: center; gap: 6px; min-height: 26px; }
+.name { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
+.meta { font-size: 13px; opacity: 0.75; margin-left: auto; }
+.add { padding: 0 0.55em; font-size: 16px; line-height: 1.4; }
+
+/* WIP refusal: the Doing column shakes, turns red and says why for a moment. */
+.hint { display: none; font-size: 12px; color: #ff9a8a; margin: 2px 0 4px; }
+.col.refused { border-color: rgba(255, 110, 90, 0.8); animation: shake 0.4s; }
+.col.refused .hint { display: block; }
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+
+.cards { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 6px;
+         scrollbar-width: thin; }
+.empty { font-size: 12px; opacity: 0.4; padding: 6px 2px; }
+
+.card { position: relative; padding: 7px 9px; border-radius: 6px; font-size: 14px; line-height: 1.3;
+        background: rgba(255, 255, 255, 0.09); border: 1px solid rgba(255, 255, 255, 0.12); cursor: grab; }
+.card:hover { background: rgba(255, 255, 255, 0.14); }
+.card.lifted { opacity: 0.35; }
+.col.done .card .text { opacity: 0.6; text-decoration: line-through; }
+.text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+        overflow-wrap: anywhere; }
+
+/* ◀ ▶ ✎ × appear on hover: the click alternative to dragging. */
+.actions { display: none; gap: 4px; margin-top: 6px; }
+.card:hover .actions { display: flex; }
+.actions button { padding: 0 0.5em; font-size: 12px; line-height: 1.6; }
+.actions .del { margin-left: auto; }
+
+.ghost { position: absolute; z-index: 5; pointer-events: none; padding: 7px 9px; border-radius: 6px;
+         font-size: 14px; background: rgba(40, 52, 80, 0.95); border: 1px solid rgba(120, 170, 255, 0.6);
+         box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.toast { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 10px;
+         padding: 6px 10px; border-radius: 8px; background: rgba(20, 26, 42, 0.95); font-size: 13px; }
+.toast[hidden], .ghost[hidden] { display: none; }
+.toast span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

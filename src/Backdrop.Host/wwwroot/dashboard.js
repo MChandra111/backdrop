@@ -117,9 +117,16 @@ function makeContext(spec, entry) {
       },
       set(key, value) { localStorage.setItem(prefix + key, JSON.stringify(value)); },
     },
-    /** Ask the host for a tray notification at epoch-ms `at` (null cancels). Host-side so it still
-     *  fires while this page is suspended under a fullscreen app. */
-    setAlarm(at, text) { send({ type: "alarm", id: spec.instanceId, at, text }); },
+    /** Ask the host for a tray notification at epoch-ms `at` (null cancels), or pass a list
+     *  [{at, text}, …] (≤ 32) to schedule a chain. Each call replaces this instance's alarms.
+     *  Host-side so they still fire while this page is suspended under a fullscreen app. */
+    setAlarm(at, text) {
+      if (Array.isArray(at)) {
+        send({ type: "alarm", id: spec.instanceId, alarms: at.map((a) => ({ at: a.at, text: String(a.text ?? "") })) });
+      } else {
+        send({ type: "alarm", id: spec.instanceId, at, text });
+      }
+    },
     /** Ask the user for one line of text in a small host dialog → Promise<string | null>
      *  (null = cancelled or empty; at most 200 chars). The wallpaper gets no keyboard input. */
     prompt(title, placeholder = "") { return hostPrompt(title, placeholder); },

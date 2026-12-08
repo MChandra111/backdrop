@@ -1,0 +1,12 @@
+{
+  "id": "kanban",
+  "name": "Kanban board",
+  "entry": "widget.js",
+  "style": "widget.css",
+  "defaultSize": { "w": 6, "h": 3 },
+  "defaultEnabled": true,
+  "settings": [
+    { "key": "wipLimit", "label": "Max cards in Doing", "type": "number", "default": 2,
+      "help": "Work-in-progress limit: a card can't move into Doing while it's full." }
+  ]
+}
