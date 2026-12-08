@@ -41,17 +41,30 @@ One phase per session. `/next-phase` picks the first phase with unchecked items.
       detected via icon-view focus (Win+D could leave the mouse hook off)
 
 ## Phase 5 — Usage monitor
-- [ ] Foreground tracking via SetWinEventHook(EVENT_SYSTEM_FOREGROUND) → SQLite
-- [ ] Rules engine per process: daily limit / schedule / always block
-- [ ] Escalating enforcement: toast → minimize → close/overlay; system-process allowlist
-- [ ] Tray "pause all blocking" with 30s countdown
-- [ ] Settings UI for rules; "Screen time" widget
+- [x] Foreground tracking via SetWinEventHook(EVENT_SYSTEM_FOREGROUND) → SQLite
+- [x] Rules engine per process: daily limit / schedule / always block
+- [x] Escalating enforcement: toast → minimize → close/overlay; system-process allowlist
+- [x] Tray "pause all blocking" with 30s countdown
+- [x] Settings UI for rules; "Screen time" widget
 
-## Phase 6 — Websites
+## Phase 6 — Productivity widgets (ADHD-focused)
+Chosen from research on what helps adults with ADHD (time blindness, task initiation, overwhelm);
+items are refined by the session that builds them.
+- [ ] Host text prompt for widgets (keyboard isn't forwarded to the wallpaper)
+- [ ] 3–4 widgets picked from the research (e.g. visual Pomodoro, small WIP-limited board, "one thing now")
+- [ ] Widget guide + README updated
+
+## Phase 7 — Visual design pass (with the owner)
+Function first was the rule so far; this phase makes it look good before more features land.
+- [ ] Visual direction agreed with the owner (palette, typography, widget chrome, density)
+- [ ] Shared widget styles / design tokens applied to every widget and the dashboard
+- [ ] Settings window, block overlay and pause dialog restyled to match
+
+## Phase 8 — Websites
 - [ ] MV3 extension (Chrome/Edge) reports active-tab domain over localhost WebSocket + shared secret
 - [ ] Domain rules reuse the Phase 5 engine
 - [ ] Extension block page
 
-## Phase 7 — Reminders + Calendar (stretch)
+## Phase 9 — Reminders + Calendar (stretch)
 - [ ] Windows toast reminders
 - [ ] Read-only Google Calendar / Microsoft Graph upcoming-events widget (OAuth, tokens via DPAPI)
