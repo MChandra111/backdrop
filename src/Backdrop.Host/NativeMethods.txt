@@ -65,3 +65,8 @@ ShowWindow
 PostMessage
 WTSRegisterSessionNotification
 WTSUnRegisterSessionNotification
+// Phase 6: widget text prompt takes the foreground (PromptForm.cs)
+GetCurrentThreadId
+AttachThreadInput
+BringWindowToTop
+SetForegroundWindow

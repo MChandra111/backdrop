@@ -2,7 +2,8 @@
 // exporting mount(root, ctx)) into its own shadow root, positions it on a grid, and lets the user
 // move/resize widgets in "Edit layout" mode. No framework, no build step.
 //
-// Host → page messages: monitor, power, pong, layout.   Page → host: ping, layout-save, alarm.
+// Host → page messages: monitor, power, pong, layout, usage, prompt-result.
+// Page → host: ping, layout-save, alarm, usage-request, prompt.
 
 const webview = window.chrome?.webview;
 const gridEl = document.getElementById("grid");
@@ -21,6 +22,27 @@ const state = {
 
 function send(message) {
   webview?.postMessage(message);
+}
+
+// Open ctx.prompt() calls by request id → resolve(text | null).
+const pendingPrompts = new Map();
+let promptSeq = 0;
+
+/** Ask the host for a line of text (keyboard input never reaches the wallpaper itself). */
+function hostPrompt(title, placeholder) {
+  if (!webview) {
+    // Opened as a plain web page (testing without the host): the browser's own prompt.
+    const text = window.prompt(String(title ?? ""), "");
+    return Promise.resolve(text && text.trim() ? text.trim().slice(0, 200) : null);
+  }
+  const id = `p${++promptSeq}`;
+  return new Promise((resolve) => {
+    // The host answers every prompt, but a newer prompt closes an older one; settle any
+    // still-open request with null so no widget awaits forever.
+    for (const [oldId, fn] of pendingPrompts) { pendingPrompts.delete(oldId); fn(null); }
+    pendingPrompts.set(id, resolve);
+    send({ type: "prompt", id, title: String(title ?? ""), placeholder: String(placeholder ?? "") });
+  });
 }
 
 // ---------------------------------------------------------------- grid geometry
@@ -98,6 +120,9 @@ function makeContext(spec, entry) {
     /** Ask the host for a tray notification at epoch-ms `at` (null cancels). Host-side so it still
      *  fires while this page is suspended under a fullscreen app. */
     setAlarm(at, text) { send({ type: "alarm", id: spec.instanceId, at, text }); },
+    /** Ask the user for one line of text in a small host dialog → Promise<string | null>
+     *  (null = cancelled or empty; at most 200 chars). The wallpaper gets no keyboard input. */
+    prompt(title, placeholder = "") { return hostPrompt(title, placeholder); },
   };
 }
 
@@ -266,6 +291,12 @@ webview?.addEventListener("message", (e) => {
     case "layout":
       applyLayout(msg);
       break;
+    case "prompt-result": {
+      const resolve = pendingPrompts.get(msg.id);
+      pendingPrompts.delete(msg.id);
+      resolve?.(typeof msg.text === "string" && msg.text.trim() ? msg.text.trim().slice(0, 200) : null);
+      break;
+    }
     case "usage":
       for (const w of state.widgets.values()) {
         for (const fn of w.usageListeners) {
