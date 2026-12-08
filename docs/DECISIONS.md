@@ -43,3 +43,12 @@ One line each: date — decision — why.
 - 2026-12-07 — Always send a Move before a forwarded press — after Win+D the page's first event can be a press at a point it never saw.
 - 2026-12-07 — WS_EX_TRANSPARENT on WebView2's invisible helper popup (NOACTIVATE|LAYERED|NOREDIRECTIONBITMAP), re-applied via EVENT_OBJECT_SHOW scoped to the browser process — it sits above the desktop and swallowed real clicks; we never want native input there.
 - 2026-12-07 — Desktop activation also detected via EVENT_OBJECT_FOCUS on Explorer's desktop thread — Win+D doesn't reliably deliver a usable EVENT_SYSTEM_FOREGROUND for the desktop.
+- 2026-12-07 — Usage history in SQLite (Microsoft.Data.Sqlite) at %LOCALAPPDATA%\Backdrop\usage.db, one row per foreground segment, exe names only (no window titles), 90-day retention — per-machine, private, cheap to query per day.
+- 2026-12-07 — Usage segments close on lock (WTSRegisterSessionNotification), suspend (PBT_APMSUSPEND) and 5 min idle (GetLastInputInfo); the idle re-check timer runs only while idle — the one accepted timer, cheaper than a global input hook. Fullscreen apps never count as idle.
+- 2026-12-07 — RulesEngine is pure (rules, exe, used, now → verdict + next recheck time); Enforcer arms one one-shot timer for that time — no polling.
+- 2026-12-07 — Escalation per app per day: balloon → minimize after 30 s grace → topmost overlay with "Close app" (WM_CLOSE) / "Minimize"; never TerminateProcess — unsaved work must survive.
+- 2026-12-07 — Hardcoded protected-process list in ProcessIdentity (shell, session, security, Backdrop itself): tracked but never enforced; Settings refuses rules for them.
+- 2026-12-07 — UWP apps resolved through ApplicationFrameHost's CoreWindow child to the real process.
+- 2026-12-07 — Pause blocking: 30 s countdown dialog, then 1 h (or until Resume) — friction by design; tracking continues.
+- 2026-12-07 — Screen time widget refreshed by host push when the desktop comes to the front (+ on mount) — the only time it's visible, so no timer.
+- 2026-12-07 — Roadmap: ADHD productivity widgets (Phase 6) then a visual design pass with the owner (Phase 7) before websites/calendar.

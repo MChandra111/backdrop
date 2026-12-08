@@ -17,6 +17,7 @@ internal readonly record struct ForegroundState(bool DesktopForeground, Rectangl
 internal sealed class ForegroundWatcher : IDisposable
 {
     private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
+    private const uint EVENT_SYSTEM_MINIMIZESTART = 0x0016;
     private const uint EVENT_SYSTEM_MINIMIZEEND = 0x0017;
     private const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
     private const uint EVENT_OBJECT_FOCUS = 0x8005;
@@ -68,6 +69,12 @@ internal sealed class ForegroundWatcher : IDisposable
 
     public ForegroundState State => _state;
 
+    /// <summary>The foreground window as last seen (may be null during transitions).</summary>
+    public HWND Window => _foreground;
+
+    /// <summary>Raised on the UI thread when <see cref="Window"/> changes (usage tracking).</summary>
+    public event EventHandler? WindowChanged;
+
     public void Dispose()
     {
         _locationHook?.Dispose();
@@ -79,6 +86,14 @@ internal sealed class ForegroundWatcher : IDisposable
     {
         // The FOREGROUND..MINIMIZEEND range also contains menu/drag/scroll events we don't want;
         // whatever fired, the truth is GetForegroundWindow().
+        if (evt == EVENT_SYSTEM_MINIMIZESTART && hwnd == _foreground && idObject == OBJID_WINDOW)
+        {
+            // A window minimized by another process (our Enforcer) can stay "foreground" with
+            // nothing activated in its place; it is not in use any more, so stop tracking it.
+            Track(HWND.Null);
+            return;
+        }
+
         if (evt is EVENT_SYSTEM_FOREGROUND or EVENT_SYSTEM_MINIMIZEEND)
         {
             // During some transitions (Win+D minimising a window) GetForegroundWindow() is briefly
@@ -142,6 +157,7 @@ internal sealed class ForegroundWatcher : IDisposable
 
     private unsafe void Track(HWND foreground)
     {
+        bool changed = foreground != _foreground;
         _foreground = foreground;
 
         // Watch size changes of the foreground window only: scope the LOCATIONCHANGE hook to its
@@ -162,6 +178,10 @@ internal sealed class ForegroundWatcher : IDisposable
         }
 
         Evaluate();
+        if (changed)
+        {
+            WindowChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void Evaluate()

@@ -38,6 +38,11 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly DesktopInput _input;
     private bool _simulatedBatterySaver;
     private readonly WidgetCatalog _catalog;
+    private readonly UsageStore _usageStore;
+    private readonly UsageTracker _tracker;
+    private readonly Enforcer _enforcer;
+    private readonly ToolStripMenuItem _pauseItem;
+    private PauseBlockingForm? _pauseForm;
     // Timer/countdown alarms requested by widgets, keyed by widget instance. Host-side so they
     // still fire while the page is suspended (fullscreen app) — page timers would not.
     private readonly Dictionary<string, System.Windows.Forms.Timer> _alarms = new(StringComparer.Ordinal);
@@ -57,6 +62,8 @@ internal sealed class BackdropContext : ApplicationContext
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Settings…", null, (_, _) => OpenSettings());
+        _pauseItem = new ToolStripMenuItem("Pause blocking…", null, (_, _) => TogglePause());
+        menu.Items.Add(_pauseItem);
 #if DEBUG
         // A desktop PC without a battery can't enable battery saver; this exercises the same path.
         var simulate = new ToolStripMenuItem("Simulate battery saver (debug)") { CheckOnClick = true };
@@ -120,6 +127,16 @@ internal sealed class BackdropContext : ApplicationContext
         _input = new DesktopInput(WindowAt);
         _foreground = new ForegroundWatcher();
         _foreground.Changed += (_, _) => ApplyForegroundState();
+
+        _usageStore = new UsageStore();
+        _tracker = new UsageTracker(_usageStore, ForegroundIsTrueFullscreen);
+        _enforcer = new Enforcer(_tracker, () => _config.Rules,
+            text => _tray.ShowBalloonTip(8000, "Backdrop", text, ToolTipIcon.Warning));
+        _enforcer.PauseChanged += (_, _) => UpdatePauseUi();
+        _foreground.WindowChanged += (_, _) => OnForegroundWindowChanged();
+        _messages.SessionLockChanged += (_, locked) => _tracker.SetLocked(locked);
+        _messages.SuspendChanged += (_, suspended) => _tracker.SetSuspended(suspended);
+        OnForegroundWindowChanged();
 
         StartAttach();
         ApplyForegroundState();
@@ -283,6 +300,119 @@ internal sealed class BackdropContext : ApplicationContext
         }
     }
 
+    /// <summary>Feeds the usage tracker. The desktop and our own windows (Settings, the block
+    /// overlay) are not "an app being used".</summary>
+    private void OnForegroundWindowChanged()
+    {
+        var hwnd = _foreground.Window;
+        bool desktop = DesktopAttacher.IsDesktopWindow(hwnd);
+        AppInfo? app = desktop ? null : ProcessIdentity.FromWindow(hwnd);
+        bool own = app is not null && app.ProcessId == (uint)System.Environment.ProcessId;
+        if (own)
+        {
+            app = null;
+        }
+
+        _tracker.SetForeground(app);
+        _enforcer.SetForeground(app, hwnd, own);
+        if (desktop)
+        {
+            // The desktop just came to the front: the only moment the Screen time widget is
+            // visible, so refresh it now instead of on a timer.
+            PushUsage();
+        }
+    }
+
+    /// <summary>A video or game in real fullscreen: covers its monitor AND has no title bar. A
+    /// maximized window also covers its monitor when the taskbar is elsewhere, but must still
+    /// count as idle when nobody touches it.</summary>
+    private bool ForegroundIsTrueFullscreen()
+    {
+        if (_foreground.State.FullscreenMonitor is null)
+        {
+            return false;
+        }
+
+        var style = (Windows.Win32.UI.WindowsAndMessaging.WINDOW_STYLE)PInvoke.GetWindowLong(
+            _foreground.Window, Windows.Win32.UI.WindowsAndMessaging.WINDOW_LONG_PTR_INDEX.GWL_STYLE);
+        return (style & Windows.Win32.UI.WindowsAndMessaging.WINDOW_STYLE.WS_CAPTION) != Windows.Win32.UI.WindowsAndMessaging.WINDOW_STYLE.WS_CAPTION;
+    }
+
+    /// <summary>{type:"usage"} to every page: today's per-app totals with their daily limits.</summary>
+    private void PushUsage()
+    {
+        if (_windows.Count == 0)
+        {
+            return;
+        }
+
+        var payload = UsagePayload();
+        foreach (var w in _windows.Values)
+        {
+            w.PostToPage(payload);
+        }
+    }
+
+    private object UsagePayload()
+    {
+        var totals = _tracker.TodayTotals();
+        var limits = _config.Rules
+            .Where(r => r.Enabled && r.Kind == RuleKind.Limit)
+            .GroupBy(r => r.Exe, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Min(r => r.DailyMinutes) * 60, StringComparer.OrdinalIgnoreCase);
+        var now = DateTime.Now;
+        return new
+        {
+            type = "usage",
+            totalSeconds = Math.Round(totals.Sum(u => u.Seconds)),
+            paused = _enforcer.PausedUntil is not null,
+            apps = totals.Select(u => new
+            {
+                exe = u.Exe,
+                name = u.DisplayName,
+                seconds = Math.Round(u.Seconds),
+                limitSeconds = limits.TryGetValue(u.Exe, out int l) ? l : (int?)null,
+                blocked = RulesEngine.Evaluate(_config.Rules, u.Exe, TimeSpan.FromSeconds(u.Seconds), now).Blocked,
+            }),
+        };
+    }
+
+    /// <summary>Tray "Pause blocking…" (30 s countdown dialog) / "Resume blocking".</summary>
+    private void TogglePause()
+    {
+        if (_enforcer.PausedUntil is not null)
+        {
+            _enforcer.Resume();
+            return;
+        }
+
+        if (_pauseForm is { IsDisposed: false })
+        {
+            _pauseForm.Activate();
+            return;
+        }
+
+        _pauseForm = new PauseBlockingForm();
+        _pauseForm.FormClosed += (_, _) =>
+        {
+            if (_pauseForm?.DialogResult == DialogResult.OK)
+            {
+                _enforcer.Pause();
+            }
+
+            _pauseForm = null;
+        };
+        _pauseForm.Show();
+        _pauseForm.Activate();
+    }
+
+    private void UpdatePauseUi()
+    {
+        bool paused = _enforcer.PausedUntil is { } until;
+        _pauseItem.Text = paused ? $"Resume blocking (paused until {_enforcer.PausedUntil:HH:mm})" : "Pause blocking…";
+        _tray.Text = paused ? $"Backdrop — blocking paused until {_enforcer.PausedUntil:HH:mm}" : "Backdrop";
+    }
+
     private void ApplyPowerState()
     {
         bool saver = BatterySaver;
@@ -358,6 +488,9 @@ internal sealed class BackdropContext : ApplicationContext
                     break;
                 case "alarm":
                     SetAlarm(msg.Root);
+                    break;
+                case "usage-request":
+                    msg.Source.PostToPage(UsagePayload());
                     break;
                 default:
                     Log.Info($"Unknown page message '{msg.Type}' from {msg.Source.Monitor.DeviceName}.");
@@ -456,7 +589,7 @@ internal sealed class BackdropContext : ApplicationContext
             return;
         }
 
-        _settings = new SettingsForm(_config, _catalog, Monitors.Enumerate());
+        _settings = new SettingsForm(_config, _catalog, Monitors.Enumerate(), _usageStore.KnownApps());
         _settings.Saved += (_, result) =>
         {
             ApplySettings(result);
@@ -474,6 +607,9 @@ internal sealed class BackdropContext : ApplicationContext
     private void ApplySettings(SettingsResult result)
     {
         _config.Monitors = result.Monitors;
+        _config.Rules = result.Rules;
+        Log.Info($"Usage rules: {result.Rules.Count}.");
+        _enforcer.Evaluate(); // a new rule may apply to the app in front right now
         foreach (var (monitorId, choices) in result.Widgets)
         {
             var layout = _config.LayoutFor(monitorId, _catalog);
@@ -528,6 +664,8 @@ internal sealed class BackdropContext : ApplicationContext
         _displayTimer.Stop();
         _displayTimer.Dispose();
         _settings?.Close();
+        _pauseForm?.Close();
+        _enforcer.Dispose();
         foreach (var t in _alarms.Values)
         {
             t.Dispose();
@@ -536,6 +674,8 @@ internal sealed class BackdropContext : ApplicationContext
         _alarms.Clear();
         _input.Dispose(); // unhook the mouse first: nothing must forward into windows being destroyed
         _foreground.Dispose();
+        _tracker.Dispose(); // stores the open usage segment
+        _usageStore.Dispose();
         _parentWatcher?.Dispose();
         _messages.Dispose();
         DisposeAllWindows();

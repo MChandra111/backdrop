@@ -56,3 +56,12 @@ MonitorFromWindow
 // Phase 3: battery saver notification (MessageWindow.cs)
 RegisterPowerSettingNotification
 UnregisterPowerSettingNotification
+// Phase 5: usage tracking + enforcement (ProcessIdentity, UsageTracker, Enforcer, MessageWindow)
+OpenProcess
+QueryFullProcessImageName
+CloseHandle
+GetLastInputInfo
+ShowWindow
+PostMessage
+WTSRegisterSessionNotification
+WTSUnRegisterSessionNotification

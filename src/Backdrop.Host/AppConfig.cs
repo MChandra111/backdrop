@@ -31,6 +31,9 @@ internal sealed class AppConfig
     /// (the catalog's default layout is used and saved on the first change).</summary>
     public Dictionary<string, MonitorLayout> Layouts { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Per-app usage rules (Phase 5), edited in Settings → Usage limits.</summary>
+    public List<UsageRule> Rules { get; set; } = [];
+
     /// <summary>Saved layout for a monitor, or null.</summary>
     public MonitorLayout? FindLayout(string monitorId) =>
         Layouts.FirstOrDefault(kv => string.Equals(kv.Key, monitorId, StringComparison.OrdinalIgnoreCase)).Value;
@@ -80,6 +83,7 @@ internal static class ConfigStore
             // The deserializer builds a plain (case-sensitive) dictionary; monitor ids are compared
             // case-insensitively everywhere else.
             config.Layouts = new Dictionary<string, MonitorLayout>(config.Layouts ?? [], StringComparer.OrdinalIgnoreCase);
+            config.Rules ??= [];
             return config;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)

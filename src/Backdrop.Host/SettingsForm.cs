@@ -6,13 +6,15 @@ namespace Backdrop.Host;
 internal sealed record WidgetChoice(string WidgetId, Dictionary<string, JsonElement> Settings);
 
 /// <summary>What the Settings dialog changed. Widgets: monitor id → enabled widgets.</summary>
-internal sealed record SettingsResult(MonitorSelection Monitors, Dictionary<string, List<WidgetChoice>> Widgets);
+internal sealed record SettingsResult(
+    MonitorSelection Monitors, Dictionary<string, List<WidgetChoice>> Widgets, List<UsageRule> Rules);
 
 /// <summary>
 /// Settings window. Unlike every other Backdrop window this is a normal top-level window (taskbar
-/// button, Alt-Tab) while open. Monitor selection + per-monitor widgets and their settings.
+/// button, Alt-Tab) while open. Tab "Wallpaper": monitor selection + per-monitor widgets and their
+/// settings. Tab "Usage limits": per-app rules (SettingsForm.Rules.cs).
 /// </summary>
-internal sealed class SettingsForm : Form
+internal sealed partial class SettingsForm : Form
 {
     private readonly AppConfig _config;
     private readonly RadioButton _allRadio;
@@ -28,7 +30,8 @@ internal sealed class SettingsForm : Form
     private bool _populatingWidgets;
     private readonly ToolTip _tips = new();
 
-    public SettingsForm(AppConfig config, WidgetCatalog catalog, IReadOnlyList<MonitorInfo> monitors)
+    public SettingsForm(AppConfig config, WidgetCatalog catalog, IReadOnlyList<MonitorInfo> monitors,
+        IReadOnlyList<(string Exe, string DisplayName)> knownApps)
     {
         _config = config;
         _catalog = catalog;
@@ -70,7 +73,7 @@ internal sealed class SettingsForm : Form
         };
         buttons.Controls.AddRange([cancel, save]);
 
-        var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
+        var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true };
         layout.Controls.Add(new Label { Text = "Show the Backdrop wallpaper on:", AutoSize = true, Margin = new Padding(3, 3, 3, 8) });
         layout.Controls.Add(_allRadio);
         layout.Controls.Add(_selectedRadio);
@@ -101,8 +104,19 @@ internal sealed class SettingsForm : Form
             Margin = new Padding(3, 12, 3, 3),
             ForeColor = SystemColors.GrayText,
         });
-        layout.Controls.Add(buttons);
-        Controls.Add(layout);
+
+        // TabControl can't auto-size to its pages; a fixed size with scrolling pages is enough.
+        var tabs = new TabControl { Size = new Size(600, 660) };
+        var wallpaperPage = new TabPage("Wallpaper") { AutoScroll = true, Padding = new Padding(8) };
+        wallpaperPage.Controls.Add(layout);
+        var rulesPage = new TabPage("Usage limits") { AutoScroll = true, Padding = new Padding(8) };
+        rulesPage.Controls.Add(BuildRulesPanel(config.Rules, knownApps));
+        tabs.TabPages.AddRange([wallpaperPage, rulesPage]);
+
+        var outer = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
+        outer.Controls.Add(tabs);
+        outer.Controls.Add(buttons);
+        Controls.Add(outer);
 
         bool all = config.Monitors.Mode == MonitorMode.All;
         _allRadio.Checked = all;
@@ -291,6 +305,11 @@ internal sealed class SettingsForm : Form
 
     private void SaveAndClose()
     {
+        if (!TryCollectRules(out var rules))
+        {
+            return; // an invalid rule was reported to the user; keep the dialog open
+        }
+
         var monitors = new MonitorSelection
         {
             Mode = _allRadio.Checked ? MonitorMode.All : MonitorMode.Selected,
@@ -300,7 +319,7 @@ internal sealed class SettingsForm : Form
             kv => kv.Key,
             kv => kv.Value.Select(w => new WidgetChoice(w.Key, w.Value)).ToList(),
             StringComparer.OrdinalIgnoreCase);
-        Saved?.Invoke(this, new SettingsResult(monitors, widgets));
+        Saved?.Invoke(this, new SettingsResult(monitors, widgets, rules));
         Close();
     }
 

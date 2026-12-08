@@ -396,6 +396,9 @@ internal sealed class WallpaperWindow : Form
 
     private void PostPowerStateToPage() => Post(new { type = "power", saver = _powerSaver });
 
+    /// <summary>Host → page message (serialised as JSON); dropped until the page has loaded.</summary>
+    public void PostToPage(object message) => Post(message);
+
     private void Post(object message)
     {
         if (!_pageLoaded || _controller is null)

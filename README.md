@@ -1,10 +1,10 @@
 # Backdrop
 
-**An interactive desktop wallpaper for Windows that doubles as a personal dashboard — and, soon, an app & website usage limiter.**
+**An interactive desktop wallpaper for Windows that doubles as a personal dashboard and an app usage limiter.**
 
 Backdrop replaces your static wallpaper with a live web page that renders *behind your desktop
-icons*: a clock, timers, a habit tracker, and (in later phases) your screen time and upcoming
-events. You can click it like a normal page, it stays out of Alt-Tab and the taskbar, and it
+icons*: a clock, timers, a habit tracker and your screen time, and it can limit or block apps
+you want to spend less time in. You can click it like a normal page, it stays out of Alt-Tab and the taskbar, and it
 gets out of the way — pausing itself when a fullscreen app or game covers it.
 
 > **Status:** proof of concept, built in phases (see [Roadmap](#roadmap)). Correctness,
@@ -31,12 +31,17 @@ gets out of the way — pausing itself when a fullscreen app or game covers it.
 - **Widget system** — widgets are small ES modules with a JSON manifest, isolated in shadow
   DOM, laid out on a per-monitor grid you can drag and resize in *Edit layout* mode.
 - **Widgets:** clock · timer (countdown + stopwatch, with tray notifications that still fire
-  under a fullscreen game) · habit tracker (daily checkboxes and counters).
+  under a fullscreen game) · habit tracker (daily checkboxes and counters) · screen time.
+- **Usage monitor** — per-app foreground time recorded locally to SQLite (executable names only,
+  never window titles); locked, sleeping and idle time isn't counted.
+- **App limits** — per app: a daily time limit, blocked hours, or always blocked. Escalates from a
+  notification to minimising the app after 30 s to a block screen for the rest of the day — it
+  never kills a process, and a hard-coded list of system processes is never touched.
+- **Pause blocking** from the tray — unlocks only after a 30-second countdown, lasts an hour.
 
 ### Planned
-- **Usage monitor** — per-app foreground time recorded to SQLite.
-- **Limits** — daily limits, schedules and blocks per app, with escalating enforcement
-  (notify → minimise → close) and a hard-coded allowlist that never touches system processes.
+- **ADHD-friendly productivity widgets** — picked from research (focus timer, small task board…).
+- **Visual design pass.**
 - **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app.
 - **Reminders and a read-only calendar widget.**
 
@@ -62,7 +67,8 @@ flowchart LR
 
     subgraph Host["Backdrop.Host (.NET 8 WinForms, tray app)"]
         Ctx["BackdropContext<br/>lifetime · tray · reconcile"]
-        Watch["Watchers<br/>display · Explorer restart ·<br/>foreground/fullscreen · power"]
+        Watch["Watchers<br/>display · Explorer restart ·<br/>foreground/fullscreen · power · lock"]
+        Usage["UsageTracker → SQLite<br/>RulesEngine · Enforcer<br/>(notify → minimize → overlay)"]
         Input["DesktopInput<br/>low-level mouse hook"]
         Cfg["Config + widget catalog<br/>config.json · manifests"]
         Settings["Settings window"]
@@ -71,18 +77,20 @@ flowchart LR
 
     subgraph Page["WebView2 page (per monitor)"]
         Dash["dashboard.js<br/>grid · edit layout"]
-        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · timer · tracker"]
+        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · timer · tracker · screen time"]
     end
 
     Watch -- events --> Ctx
+    Ctx -- "foreground app" --> Usage
+    Usage -- "usage totals" --> Ctx
     Cfg <--> Ctx
     Settings --> Ctx
     Ctx --> WW
     WW -- "SetParent" --> Worker
     Icons -. "clicks land here" .-> Input
     Input -- "SendMouseInput" --> WW
-    WW -- "layout · power · monitor" --> Dash
-    Dash -- "layout-save · alarm · ping" --> WW
+    WW -- "layout · power · monitor · usage" --> Dash
+    Dash -- "layout-save · alarm · usage-request" --> WW
     Dash --> Widgets
 ```
 
@@ -110,8 +118,9 @@ cd backdrop
 dotnet run --project src/Backdrop.Host
 ```
 
-Backdrop appears in the system tray. Right-click it for **Settings** and **Quit** (quitting
-restores your normal wallpaper). Config lives in `%APPDATA%\Backdrop\config.json`, the log in
+Backdrop appears in the system tray. Right-click it for **Settings**, **Pause blocking** and
+**Quit** (quitting restores your normal wallpaper). Config (including app rules) lives in
+`%APPDATA%\Backdrop\config.json`; usage history in `%LOCALAPPDATA%\Backdrop\usage.db`; the log in
 `%LOCALAPPDATA%\Backdrop\backdrop.log`.
 
 ### Writing a widget
@@ -130,10 +139,15 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   CompositionHost.cs      DirectComposition device/target/visual for WebView2 visual hosting
   WebViewHelperWindows.cs keeps WebView2's invisible helper window click-through
   DesktopInput.cs         low-level mouse hook → SendMouseInput
-  ForegroundWatcher.cs    desktop focus + fullscreen detection (WinEvent hooks)
+  ForegroundWatcher.cs    foreground window, desktop focus + fullscreen detection (WinEvent hooks)
+  ProcessIdentity.cs      window → exe (UWP-aware), protected system-process list
+  UsageTracker.cs         foreground segments (lock/sleep/idle aware) → UsageStore (SQLite)
+  RulesEngine.cs          pure rule evaluation: limit / blocked hours / always
+  Enforcer.cs             escalation: notify → minimize → BlockOverlay; pause
+  SettingsForm*.cs        Wallpaper + Usage limits tabs
   Widgets.cs              manifest loader, layout model
   wwwroot/                dashboard page (grid, edit mode)
-src/widgets/              clock, timer, tracker
+src/widgets/              clock, timer, tracker, screentime
 docs/                     roadmap, decisions log, progress notes
 ```
 
@@ -147,9 +161,11 @@ docs/                     roadmap, decisions log, progress notes
 | 3 | Interactivity: mouse forwarding, page↔host messaging, fullscreen/battery pause | ✅ Done |
 | 4 | Widget system: manifests, grid layout, clock/timer/tracker | ✅ Done |
 | 3b | Composition hosting: flicker-free cursor/hover on the wallpaper | ✅ Done |
-| 5 | Usage monitor + per-app limits and enforcement | Planned |
-| 6 | Website limits via browser extension | Planned |
-| 7 | Reminders, calendar widget | Planned |
+| 5 | Usage monitor + per-app limits and enforcement | ✅ Done |
+| 6 | ADHD-friendly productivity widgets | Planned |
+| 7 | Visual design pass | Planned |
+| 8 | Website limits via browser extension | Planned |
+| 9 | Reminders, calendar widget | Planned |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
@@ -161,9 +177,9 @@ Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 |---|---|
 | Language / runtime | C# 12, .NET 8 (`net8.0-windows10.0.19041.0`) |
 | Desktop host | Windows Forms (tray, settings, window hosting) |
-| Win32 interop | [CsWin32](https://github.com/microsoft/CsWin32) source-generated P/Invoke — `SetParent`, WinEvent and low-level mouse hooks, `EnumDisplayMonitors`, power notifications |
+| Win32 interop | [CsWin32](https://github.com/microsoft/CsWin32) source-generated P/Invoke — `SetParent`, WinEvent and low-level mouse hooks, `EnumDisplayMonitors`, power and session notifications, `QueryFullProcessImageName`, `GetLastInputInfo` |
 | Rendering | Microsoft Edge [WebView2](https://learn.microsoft.com/microsoft-edge/webview2/) in visual hosting mode (`CoreWebView2CompositionController` + DirectComposition, per-monitor DPI) |
 | Widgets | HTML, CSS, vanilla JavaScript ES modules, Shadow DOM, CSS container queries |
 | Host ↔ page | WebView2 web messaging (`PostWebMessageAsJson` / `chrome.webview.postMessage`) |
-| Storage | JSON config (`System.Text.Json`), WebView2 `localStorage` for widget state; SQLite planned for usage history |
+| Storage | JSON config (`System.Text.Json`), WebView2 `localStorage` for widget state, SQLite (`Microsoft.Data.Sqlite`) for usage history |
 | Platform | Windows 10 22H2 primary; Windows 11 24H2+ code path implemented, untested |

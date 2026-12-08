@@ -23,7 +23,8 @@ manifest.json:
 
 `ctx` (see `makeContext` in dashboard.js): `instanceId`, `settings` (defaults merged with the user's
 values from Settings), `powerSaver` + `onPowerChange(fn)`, `storage.get/set` (per-instance, persisted
-in WebView2 localStorage), `setAlarm(epochMs | null, text)` (tray notification from the host).
+in WebView2 localStorage), `setAlarm(epochMs | null, text)` (tray notification from the host),
+`onUsage(fn)` + `requestUsage()` (today's per-app foreground time from the host; see screentime/).
 
 Rules: plain JS, no build step; no network; keep idle CPU at zero (timers only while something
 changes, coarser when `ctx.powerSaver`). Keyboard input is not forwarded to the wallpaper — mouse only.
