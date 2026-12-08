@@ -8,7 +8,13 @@ you want to spend less time in. You can click it like a normal page, it stays ou
 gets out of the way — pausing itself when a fullscreen app or game covers it.
 
 > **Status:** proof of concept, built in phases (see [Roadmap](#roadmap)). Correctness,
-> architecture and low resource use come first; visual polish comes later.
+> architecture and low resource use come first; Phase 7 gave it its visual identity.
+
+---
+
+## Screenshots
+
+_Coming soon: the dashboard on both monitors, edit-layout mode, Settings and the block screen._
 
 ---
 
@@ -47,9 +53,12 @@ gets out of the way — pausing itself when a fullscreen app or game covers it.
   notification to minimising the app after 30 s to a block screen for the rest of the day — it
   never kills a process, and a hard-coded list of system processes is never touched.
 - **Pause blocking** from the tray — unlocks only after a 30-second countdown, lasts an hour.
+- **"Instrument" look** — near-black dot grid, hairline panels with an orange corner mark, mono
+  numerals (bundled JetBrains Mono + IBM Plex Sans, no network), one orange signal colour. All
+  colours, fonts and sizes are CSS design tokens that every widget inherits; Settings, the pause
+  dialog, the prompt and the block screen use the same palette with a dark title bar.
 
 ### Planned
-- **Visual design pass.**
 - **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app.
 - **Reminders and a read-only calendar widget.**
 
@@ -152,10 +161,12 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   UsageTracker.cs         foreground segments (lock/sleep/idle aware) → UsageStore (SQLite)
   RulesEngine.cs          pure rule evaluation: limit / blocked hours / always
   Enforcer.cs             escalation: notify → minimize → BlockOverlay; pause
-  SettingsForm*.cs        Wallpaper + Usage limits tabs
+  SettingsForm*.cs        Wallpaper + Usage limits sections (side nav)
+  Theme.cs                WinForms palette mirroring the CSS tokens, dark title bar
   PromptForm.cs           one-line text input on behalf of a widget (ctx.prompt)
   Widgets.cs              manifest loader, layout model
-  wwwroot/                dashboard page (grid, edit mode)
+  wwwroot/                dashboard page (grid, edit mode); design tokens in dashboard.css,
+                          shared widget chrome in widget-base.css, bundled fonts in fonts/
 src/widgets/              clock, kanban, timer (Pomodoro), daybar, screentime
 docs/                     roadmap, decisions log, progress notes
 ```
@@ -173,7 +184,7 @@ docs/                     roadmap, decisions log, progress notes
 | 5 | Usage monitor + per-app limits and enforcement | ✅ Done |
 | 6 | ADHD-friendly productivity widgets: focus list, visual timer, day bar, 7-day habit dots | ✅ Done |
 | 6b | Widget revisions: Kanban board (WIP limit), Pomodoro with host alarm chain; Focus + tracker removed | ✅ Done |
-| 7 | Visual design pass | Planned |
+| 7 | Visual design pass: "Instrument" look, design tokens, themed Settings/dialogs/block screen | ✅ Done |
 | 8 | Website limits via browser extension | Planned |
 | 9 | Reminders, calendar widget | Planned |
 

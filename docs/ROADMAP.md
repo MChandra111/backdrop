@@ -66,10 +66,11 @@ items are refined by the session that builds them.
 
 ## Phase 7 — Visual design pass (with the owner)
 Function first was the rule so far; this phase makes it look good before more features land.
-- [ ] Owner runs the test checklist in docs/PROGRESS.md (functional check of Phases 5–6 on the real desktop)
-- [ ] Visual direction agreed with the owner (palette, typography, widget chrome, density)
-- [ ] Shared widget styles / design tokens applied to every widget and the dashboard
-- [ ] Settings window, block overlay and pause dialog restyled to match
+- [x] Owner runs the test checklist in docs/PROGRESS.md (functional check of Phases 5–6 on the real desktop)
+      — Pomodoro phase-change notifications not seen (open bug, see PROGRESS.md)
+- [x] Visual direction agreed with the owner (palette, typography, widget chrome, density) — "Instrument"
+- [x] Shared widget styles / design tokens applied to every widget and the dashboard
+- [x] Settings window, block overlay and pause dialog restyled to match
 
 ## Phase 8 — Websites
 - [ ] MV3 extension (Chrome/Edge) reports active-tab domain over localhost WebSocket + shared secret

@@ -3,20 +3,22 @@
 ## Current state
 _Overwritten every session. Keep it short._
 
-**Phase 6b (widget revisions) is merged to main.** Focus and Habit tracker widgets removed; the
-Timer is now an auto-advancing Pomodoro (lengths/rounds in Settings, stops after the long break by
-default) whose phase ends are a host alarm chain (`ctx.setAlarm([...])`); new Kanban board with a
-WIP limit on Doing. Owner confirmed Settings, Pomodoro and Kanban on the desktop. Existing monitors
-get Kanban only after ticking it in Settings (defaultEnabled applies to new monitors).
+**Phase 7 (visual design pass) is built and verified by the owner on both monitors.** Look:
+"Instrument" (picked from three live mockups) — near-black dot grid, hairline panels with an orange
+corner mark, mono numerals, one orange signal colour. Design tokens are CSS custom properties in
+`wwwroot/dashboard.css`, inherited by every widget's shadow root; fonts bundled in `wwwroot/fonts`.
+WinForms windows (Settings with a side nav, pause dialog, prompt, block overlay) use `Theme.cs`
+with a dark title bar. Debug toolbar removed. Fixed: Explorer restart crashed Backdrop when a usage
+push hit the orphaned WebView2.
 
-**Owner test checklist** (run `dotnet run --project src/Backdrop.Host`)
-1. Idle: leave a *maximized* app untouched 6+ min → log "User idle … usage paused", time stops.
-   A true fullscreen video (F11) must keep counting.
-2. Pause blocking (tray): Confirm locked for 30 s, then pauses 1 h; tray text shows the time;
-   "Resume blocking" restores it.
-3. Sleep/resume once: log shows "System suspending/resumed", no usage counted while asleep.
-4. Pomodoro over a full set under a fullscreen app: a tray notification at every phase change
-   (log "Alarm 'timer-…' fired.").
-- Known: first focusing click on the desktop isn't forwarded (Phase 3b limitation); the prompt
-  takes focus ~250 ms after opening (keys typed before that go to the desktop).
-- Next step: `/next-phase` → Phase 7 (visual design pass with the owner), starting with this checklist.
+**Checklist (Phases 5–6) results:** Pomodoro notifications "not seen" — but the owner had used
+Skip, which ends a phase without a notification (by design); no phase had run to its end yet.
+Other items not reported as failing.
+- Known: HH:mm time pickers in Settings stay light (WinForms DateTimePicker ignores colours).
+- Known: `usage.db` reported "database disk image is malformed" on 2026-12-08 (screen time and
+  limits can't read/write while it is). Cause unknown; renaming the file (Backdrop recreates it)
+  clears it at the cost of today's history.
+- Known: first focusing click on the desktop isn't forwarded (Phase 3b); the prompt takes focus
+  ~250 ms after opening.
+- Next step: verify a Pomodoro notification by letting a 1-minute focus phase run out (no Skip;
+  log "Alarm 'timer-…' fired"), look into the malformed usage.db, then `/next-phase` → Phase 8.
