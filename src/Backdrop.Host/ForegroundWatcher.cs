@@ -19,6 +19,7 @@ internal sealed class ForegroundWatcher : IDisposable
     private const uint EVENT_SYSTEM_FOREGROUND = 0x0003;
     private const uint EVENT_SYSTEM_MINIMIZEEND = 0x0017;
     private const uint EVENT_OBJECT_LOCATIONCHANGE = 0x800B;
+    private const uint EVENT_OBJECT_FOCUS = 0x8005;
     private const int OBJID_WINDOW = 0;
 
     // Full-monitor shell surfaces that are not "an app the user is watching": pausing under them
@@ -32,6 +33,9 @@ internal sealed class ForegroundWatcher : IDisposable
     // Delegates referenced from fields so the GC can't collect them while Windows still calls them.
     private readonly WINEVENTPROC _foregroundProc;
     private readonly WINEVENTPROC _locationProc;
+    private readonly WINEVENTPROC _desktopFocusProc;
+    private UnhookWinEventSafeHandle? _desktopFocusHook;
+    private HWND _desktopFocusTarget; // icon list view the focus hook was scoped for
     private readonly UnhookWinEventSafeHandle? _foregroundHook;
     private UnhookWinEventSafeHandle? _locationHook;
     private uint _locationThread;
@@ -42,6 +46,7 @@ internal sealed class ForegroundWatcher : IDisposable
     {
         _foregroundProc = OnForegroundEvent;
         _locationProc = OnLocationEvent;
+        _desktopFocusProc = OnDesktopFocusEvent;
 
         // Global (all processes), out-of-context: delivered through our own message loop, nothing
         // injected anywhere. Foreground changes are rare (a few per second at most while Alt-Tabbing).
@@ -54,6 +59,7 @@ internal sealed class ForegroundWatcher : IDisposable
             Log.Error("SetWinEventHook(FOREGROUND) failed; interactivity and fullscreen pause disabled.");
         }
 
+        WatchDesktopFocus();
         Track(PInvoke.GetForegroundWindow());
     }
 
@@ -65,6 +71,7 @@ internal sealed class ForegroundWatcher : IDisposable
     public void Dispose()
     {
         _locationHook?.Dispose();
+        _desktopFocusHook?.Dispose();
         _foregroundHook?.Dispose();
     }
 
@@ -74,7 +81,53 @@ internal sealed class ForegroundWatcher : IDisposable
         // whatever fired, the truth is GetForegroundWindow().
         if (evt is EVENT_SYSTEM_FOREGROUND or EVENT_SYSTEM_MINIMIZEEND)
         {
-            Track(PInvoke.GetForegroundWindow());
+            // During some transitions (Win+D minimising a window) GetForegroundWindow() is briefly
+            // NULL when the event is processed; the event's own window is then the best answer.
+            HWND fg = PInvoke.GetForegroundWindow();
+            if (fg.IsNull && evt == EVENT_SYSTEM_FOREGROUND)
+            {
+                fg = hwnd;
+            }
+
+            WatchDesktopFocus(); // Explorer may have restarted: re-scope the focus hook if needed
+            Track(fg);
+        }
+    }
+
+    /// <summary>
+    /// Second, independent signal for "the desktop became active": Win+D doesn't reliably deliver
+    /// a usable EVENT_SYSTEM_FOREGROUND for the desktop (seen after minimising a window and
+    /// pressing Win+D again), but activating the desktop always moves keyboard focus to the icon
+    /// list view. Scoped to Explorer's desktop thread, so only a handful of events arrive.
+    /// </summary>
+    private unsafe void WatchDesktopFocus()
+    {
+        if (_desktopFocusHook is not null && PInvoke.IsWindow(_desktopFocusTarget))
+        {
+            return;
+        }
+
+        _desktopFocusHook?.Dispose();
+        _desktopFocusHook = null;
+        _desktopFocusTarget = DesktopAttacher.FindIconListView();
+        if (_desktopFocusTarget.IsNull)
+        {
+            return; // desktop not there yet (Explorer starting); retried on the next foreground event
+        }
+
+        uint pid = 0;
+        uint thread = PInvoke.GetWindowThreadProcessId(_desktopFocusTarget, &pid);
+        _desktopFocusHook = PInvoke.SetWinEventHook(EVENT_OBJECT_FOCUS, EVENT_OBJECT_FOCUS,
+            null, _desktopFocusProc, pid, thread, PInvoke.WINEVENT_OUTOFCONTEXT);
+    }
+
+    private void OnDesktopFocusEvent(HWINEVENTHOOK hook, uint evt, HWND hwnd, int idObject, int idChild, uint thread, uint time)
+    {
+        HWND fg = PInvoke.GetForegroundWindow();
+        if (fg != _foreground)
+        {
+            Log.Info($"Foreground change seen via desktop focus event (class {Win32Text.ClassName(fg)}).");
+            Track(fg);
         }
     }
 
