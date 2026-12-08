@@ -1,0 +1,14 @@
+.root { display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: 10px 16px; cursor: pointer; }
+.text { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.text .muted { opacity: 0.55; }
+
+/* The day as a bar: passed part dimly filled (neutral, never red), anchors as ticks, a now marker. */
+.bar { position: relative; height: 8px; border-radius: 4px; background: rgba(255, 255, 255, 0.1); margin-bottom: 14px; }
+.passed { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: rgba(255, 255, 255, 0.22); }
+.tick { position: absolute; top: -3px; width: 2px; height: 14px; margin-left: -1px; background: rgba(255, 255, 255, 0.45); }
+.tick.next { background: rgba(120, 170, 255, 1); }
+.tick .lbl { position: absolute; top: 15px; left: 50%; transform: translateX(-50%); font-size: 11px; white-space: nowrap; opacity: 0.6; }
+.tick.next .lbl { opacity: 1; color: #a8c8ff; }
+.nowmark { position: absolute; top: -5px; width: 4px; height: 18px; margin-left: -2px; border-radius: 2px; background: #fff; box-shadow: 0 0 6px rgba(255, 255, 255, 0.6); }
+.tick .lbl.start { left: 0; transform: none; }
+.tick .lbl.end { left: auto; right: 0; transform: none; }

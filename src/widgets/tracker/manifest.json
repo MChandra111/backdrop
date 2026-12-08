@@ -8,6 +8,8 @@
   "settings": [
     { "key": "items", "label": "Items", "type": "string",
       "default": "Water:count:8; Exercise:check; Read:check; Stretch:check",
-      "help": "Separate items with ';'. Each is Name:check or Name:count:target, e.g. Water:count:8" }
+      "help": "Separate items with ';'. Each is Name:check or Name:count:target, e.g. Water:count:8" },
+    { "key": "showWeek", "label": "Show last 7 days", "type": "boolean", "default": true,
+      "help": "Dots for the past week and 'done N of 7' — no streaks, nothing resets." }
   ]
 }

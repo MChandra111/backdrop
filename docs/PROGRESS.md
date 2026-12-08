@@ -3,20 +3,19 @@
 ## Current state
 _Overwritten every session. Keep it short._
 
-**Phases 0–4 and 3b (composition hosting) done and verified by the owner (2026-12-07).**
+**Phase 6 (ADHD productivity widgets) is BUILT but NOT visually verified** (built overnight
+2026-12-07 while the owner slept; PR stacked on Phase 5).
 
-- 3b: WebView2 now runs in visual hosting (`CoreWebView2CompositionController` + DirectComposition,
-  `CompositionHost.cs`); `DesktopInput` hands input to it with `SendMouseInput` (move, left button,
-  wheel, explicit leave). Cursor/hover flicker gone. Page cursor deliberately not applied (arrow
-  stays; Explorer's list view owns WM_SETCURSOR) → CSS :hover is the affordance.
-- Two bugs found while verifying (both fixed, both owner-verified):
-  1. Visual hosting still creates an invisible top-level helper window (WebView2 process) over the
-     WebView; it sat above Explorer's desktop and caught real clicks → `WebViewHelperWindows`
-     adds WS_EX_TRANSPARENT (re-applied on show via a WinEvent hook).
-  2. Win+D doesn't always deliver a usable EVENT_SYSTEM_FOREGROUND for the desktop (Zen → Win+D
-     → Zen → Win+D) → mouse hook stayed off. `ForegroundWatcher` now also hooks EVENT_OBJECT_FOCUS
-     on Explorer's desktop thread (log: "Foreground change seen via desktop focus event").
-- Known limitations: first click that focuses the desktop isn't forwarded; keyboard never
-  forwarded; no hand/move cursors on the wallpaper; Explorer's rubber-band selection appears while
-  dragging widgets; Win11 24H2 path untested (a layered child + DComp target is the first suspect).
-- Next step: `/next-phase` → Phase 5 (usage monitor) in a fresh session.
+- Host: `ctx.prompt(title, placeholder)` → `PromptForm` (topmost input dialog, takes the foreground
+  via AttachThreadInput; one at a time; 200 chars). Untested on the real desktop: check that it
+  opens focused after a click on the wallpaper (fallback: it is topmost, one click focuses it).
+- Widgets: new `focus` (Now/Next/Later, defaultEnabled) and `daybar` (off by default); `timer`
+  upgraded (ring, presets, Keep going / Break 5 / Stop; old state migrated); `tracker` 7-day dots.
+- `defaultEnabled` only applies to monitors seen for the first time → on the owner's existing
+  monitors Focus and Day bar must be ticked in Settings.
+- Verified so far: `dotnet build` (0 warnings), `node --check` on every widget, and all widget
+  actions exercised in a browser against a stubbed host (prompt, Done/Not now/Undo/swap/▲▼,
+  presets, zero-state choices, break, keep going, day bar text/alarm/toggle, tracker dots).
+  NOT run inside the real Backdrop wallpaper yet.
+- Next step: Phase 7 (visual design pass with the owner). First thing: run Backdrop, enable all
+  widgets, and visually check each one (and the prompt dialog) before restyling.

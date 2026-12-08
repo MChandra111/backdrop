@@ -43,6 +43,7 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly Enforcer _enforcer;
     private readonly ToolStripMenuItem _pauseItem;
     private PauseBlockingForm? _pauseForm;
+    private PromptForm? _prompt; // at most one widget text prompt at a time
     // Timer/countdown alarms requested by widgets, keyed by widget instance. Host-side so they
     // still fire while the page is suspended (fullscreen app) — page timers would not.
     private readonly Dictionary<string, System.Windows.Forms.Timer> _alarms = new(StringComparer.Ordinal);
@@ -492,6 +493,9 @@ internal sealed class BackdropContext : ApplicationContext
                 case "usage-request":
                     msg.Source.PostToPage(UsagePayload());
                     break;
+                case "prompt":
+                    ShowPrompt(msg.Source, msg.Root);
+                    break;
                 default:
                     Log.Info($"Unknown page message '{msg.Type}' from {msg.Source.Monitor.DeviceName}.");
                     break;
@@ -559,6 +563,46 @@ internal sealed class BackdropContext : ApplicationContext
         _alarms[id] = timer;
         timer.Start();
         Log.Info($"Alarm '{id}' set for {TimeSpan.FromMilliseconds(Math.Max(dueMs, 0)):hh\\:mm\\:ss} from now.");
+    }
+
+    /// <summary>{type:"prompt", id, title, placeholder} — a widget needs a line of text (keyboard input
+    /// never reaches the wallpaper). Replies {type:"prompt-result", id, text | null}.</summary>
+    private void ShowPrompt(WallpaperWindow source, JsonElement root)
+    {
+        string id = root.GetProperty("id").GetString() ?? "";
+        string Field(string name, int max)
+        {
+            string v = root.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() ?? "" : "";
+            return v.Length > max ? v[..max] : v;
+        }
+
+        // A newer prompt replaces an open one (that one answers null): the latest click wins.
+        _prompt?.Close();
+
+        var form = new PromptForm(Field("title", 80), Field("placeholder", 120));
+        form.FormClosed += (_, _) =>
+        {
+            if (_prompt == form)
+            {
+                _prompt = null;
+            }
+
+            string? text = form.Result;
+            text = text is { Length: > PromptForm.MaxLength } ? text[..PromptForm.MaxLength] : text;
+            try
+            {
+                source.PostToPage(new { type = "prompt-result", id, text });
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or System.Runtime.InteropServices.COMException)
+            {
+                // The monitor's window was rebuilt while the prompt was open; the widget is gone too.
+                Log.Info($"Prompt answer dropped ({ex.GetType().Name}).");
+            }
+
+            form.Dispose();
+        };
+        _prompt = form;
+        form.ShowAndFocus();
     }
 
     /// <summary>The wallpaper window covering a physical screen point (for mouse forwarding).</summary>
@@ -665,6 +709,7 @@ internal sealed class BackdropContext : ApplicationContext
         _displayTimer.Dispose();
         _settings?.Close();
         _pauseForm?.Close();
+        _prompt?.Close();
         _enforcer.Dispose();
         foreach (var t in _alarms.Values)
         {

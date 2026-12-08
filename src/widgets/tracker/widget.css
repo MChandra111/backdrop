@@ -11,3 +11,8 @@ li.done .check { background: rgba(120, 200, 140, 0.45); border-color: rgba(120, 
 .count button { width: 26px; height: 24px; padding: 0; }
 .count .value { min-width: 3.2em; text-align: center; font-size: 13px; }
 li.done .count .value { color: #8fe0a2; }
+/* Last 7 days, oldest → today. Missed days are just empty — never red. */
+.week { display: flex; align-items: center; gap: 3px; flex: none; }
+.week i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); }
+.week i.on { background: rgba(120, 200, 140, 0.85); }
+.week-n { font-size: 11px; opacity: 0.55; margin-left: 3px; min-width: 2.2em; }

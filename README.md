@@ -3,7 +3,7 @@
 **An interactive desktop wallpaper for Windows that doubles as a personal dashboard and an app usage limiter.**
 
 Backdrop replaces your static wallpaper with a live web page that renders *behind your desktop
-icons*: a clock, timers, a habit tracker and your screen time, and it can limit or block apps
+icons*: a clock, a focus list, a visual timer, a day bar, a habit tracker and your screen time, and it can limit or block apps
 you want to spend less time in. You can click it like a normal page, it stays out of Alt-Tab and the taskbar, and it
 gets out of the way — pausing itself when a fullscreen app or game covers it.
 
@@ -30,8 +30,18 @@ gets out of the way — pausing itself when a fullscreen app or game covers it.
   page suspended); battery saver throttles widgets.
 - **Widget system** — widgets are small ES modules with a JSON manifest, isolated in shadow
   DOM, laid out on a per-monitor grid you can drag and resize in *Edit layout* mode.
-- **Widgets:** clock · timer (countdown + stopwatch, with tray notifications that still fire
-  under a fullscreen game) · habit tracker (daily checkboxes and counters) · screen time.
+- **Widgets:** clock · timer · habit tracker · screen time, plus ADHD-friendly productivity widgets:
+  - **Focus** — Now / Next / Later: exactly one task in Now (with an optional tiny first step),
+    at most three in Next, everything else in a collapsed Later inbox; Done, Not now, Undo; a
+    "Done today" count. No priorities, due dates or overdue red on purpose.
+  - **Timer** — a shrinking ring you can see, one-click 5/10/15/25 min presets, and at zero a
+    choice instead of a rule: keep going (count up), take a 5-minute break, or stop. Tray
+    notifications still fire under a fullscreen game.
+  - **Day bar** — the day as a bar with a now-marker and your anchors ("47 min until Lunch"),
+    plus one heads-up notification before the next one.
+  - **Habit tracker** — daily checkboxes and counters with forgiving 7-day dots ("5/7"), no streaks.
+- **Text input for widgets** — keyboard input never reaches the wallpaper, so widgets ask the host
+  for a small input dialog (`ctx.prompt`).
 - **Usage monitor** — per-app foreground time recorded locally to SQLite (executable names only,
   never window titles); locked, sleeping and idle time isn't counted.
 - **App limits** — per app: a daily time limit, blocked hours, or always blocked. Escalates from a
@@ -40,7 +50,6 @@ gets out of the way — pausing itself when a fullscreen app or game covers it.
 - **Pause blocking** from the tray — unlocks only after a 30-second countdown, lasts an hour.
 
 ### Planned
-- **ADHD-friendly productivity widgets** — picked from research (focus timer, small task board…).
 - **Visual design pass.**
 - **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app.
 - **Reminders and a read-only calendar widget.**
@@ -77,7 +86,7 @@ flowchart LR
 
     subgraph Page["WebView2 page (per monitor)"]
         Dash["dashboard.js<br/>grid · edit layout"]
-        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · timer · tracker · screen time"]
+        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · focus · timer · day bar ·<br/>tracker · screen time"]
     end
 
     Watch -- events --> Ctx
@@ -89,8 +98,8 @@ flowchart LR
     WW -- "SetParent" --> Worker
     Icons -. "clicks land here" .-> Input
     Input -- "SendMouseInput" --> WW
-    WW -- "layout · power · monitor · usage" --> Dash
-    Dash -- "layout-save · alarm · usage-request" --> WW
+    WW -- "layout · power · monitor · usage · prompt-result" --> Dash
+    Dash -- "layout-save · alarm · usage-request · prompt" --> WW
     Dash --> Widgets
 ```
 
@@ -145,9 +154,10 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   RulesEngine.cs          pure rule evaluation: limit / blocked hours / always
   Enforcer.cs             escalation: notify → minimize → BlockOverlay; pause
   SettingsForm*.cs        Wallpaper + Usage limits tabs
+  PromptForm.cs           one-line text input on behalf of a widget (ctx.prompt)
   Widgets.cs              manifest loader, layout model
   wwwroot/                dashboard page (grid, edit mode)
-src/widgets/              clock, timer, tracker, screentime
+src/widgets/              clock, focus, timer, daybar, tracker, screentime
 docs/                     roadmap, decisions log, progress notes
 ```
 
@@ -162,7 +172,7 @@ docs/                     roadmap, decisions log, progress notes
 | 4 | Widget system: manifests, grid layout, clock/timer/tracker | ✅ Done |
 | 3b | Composition hosting: flicker-free cursor/hover on the wallpaper | ✅ Done |
 | 5 | Usage monitor + per-app limits and enforcement | ✅ Done |
-| 6 | ADHD-friendly productivity widgets | Planned |
+| 6 | ADHD-friendly productivity widgets: focus list, visual timer, day bar, 7-day habit dots | ✅ Done (visual check pending) |
 | 7 | Visual design pass | Planned |
 | 8 | Website limits via browser extension | Planned |
 | 9 | Reminders, calendar widget | Planned |
