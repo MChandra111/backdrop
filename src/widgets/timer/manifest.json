@@ -6,7 +6,8 @@
   "defaultSize": { "w": 4, "h": 2 },
   "defaultEnabled": true,
   "settings": [
-    { "key": "defaultMinutes", "label": "Countdown minutes", "type": "number", "default": 25 },
-    { "key": "doneText", "label": "Notification text", "type": "string", "default": "Countdown finished" }
+    { "key": "defaultMinutes", "label": "Default minutes", "type": "number", "default": 10,
+      "help": "Highlighted preset (5, 10, 15, 25 are one click). Other values add a Start button." },
+    { "key": "doneText", "label": "Notification text", "type": "string", "default": "Time's up — keep going, take a break, or stop" }
   ]
 }
