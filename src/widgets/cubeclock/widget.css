@@ -1,0 +1,7 @@
+/* No panel, like the clock: the cubes sit straight on the background. The canvas takes the space
+   the date line leaves; container units scale the date with the widget. */
+.root { background: none; border: none; padding: 8px; container-type: size; display: flex; flex-direction: column; }
+.root::before { display: none; }
+canvas { flex: 1; min-height: 0; width: 100%; display: block; }
+.date { text-align: center; font-family: var(--font-ui); color: var(--ink-2); font-size: max(13px, min(9cqh, 4cqw));
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 0.2em; }
