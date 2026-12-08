@@ -57,6 +57,13 @@ items are refined by the session that builds them.
 - [x] Habit tracker: forgiving 7-day dots ("5/7"), no streaks or resets
 - [x] Widget guide + README updated
 
+## Phase 6b — Widget revisions (owner feedback on Phase 6)
+- [x] Remove the Focus and Habit tracker widgets (Settings save drops their placements; build prunes stale output)
+- [x] Host alarm chain: `ctx.setAlarm([{at, text}, …])`, one one-shot timer per entry
+- [x] Timer → Pomodoro: 25/5/15 every 4 rounds (Settings), auto-start, round dots, "N today", catch-up after suspend
+- [x] Kanban board: To do / Doing / Done, WIP limit on Doing, drag + hover buttons, edit, delete + Undo, Done clears at midnight
+- [x] Docs updated
+
 ## Phase 7 — Visual design pass (with the owner)
 Function first was the rule so far; this phase makes it look good before more features land.
 - [ ] Owner runs the test checklist in docs/PROGRESS.md (functional check of Phases 5–6 on the real desktop)

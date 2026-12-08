@@ -3,7 +3,7 @@
 **An interactive desktop wallpaper for Windows that doubles as a personal dashboard and an app usage limiter.**
 
 Backdrop replaces your static wallpaper with a live web page that renders *behind your desktop
-icons*: a clock, a focus list, a visual timer, a day bar, a habit tracker and your screen time, and it can limit or block apps
+icons*: a clock, a Kanban board, a Pomodoro timer, a day bar and your screen time, and it can limit or block apps
 you want to spend less time in. You can click it like a normal page, it stays out of Alt-Tab and the taskbar, and it
 gets out of the way — pausing itself when a fullscreen app or game covers it.
 
@@ -30,16 +30,15 @@ gets out of the way — pausing itself when a fullscreen app or game covers it.
   page suspended); battery saver throttles widgets.
 - **Widget system** — widgets are small ES modules with a JSON manifest, isolated in shadow
   DOM, laid out on a per-monitor grid you can drag and resize in *Edit layout* mode.
-- **Widgets:** clock · timer · habit tracker · screen time, plus ADHD-friendly productivity widgets:
-  - **Focus** — Now / Next / Later: exactly one task in Now (with an optional tiny first step),
-    at most three in Next, everything else in a collapsed Later inbox; Done, Not now, Undo; a
-    "Done today" count. No priorities, due dates or overdue red on purpose.
-  - **Timer** — a shrinking ring you can see, one-click 5/10/15/25 min presets, and at zero a
-    choice instead of a rule: keep going (count up), take a 5-minute break, or stop. Tray
-    notifications still fire under a fullscreen game.
+- **Widgets:** clock · screen time, plus productivity widgets:
+  - **Kanban board** — To do / Doing / Done with a work-in-progress limit on Doing (default 2:
+    a third card is refused with a shake and a hint). Drag cards or use the hover ◀ ▶ buttons;
+    edit, delete with Undo; Done clears at midnight and keeps a "done today" count.
+  - **Pomodoro** — focus 25 → break 5, a long break 15 after every 4 rounds (all adjustable),
+    each phase starting by itself; round dots and "N pomodoros today". Every phase change is a
+    tray notification — scheduled on the host as a chain, so it still fires under a fullscreen game.
   - **Day bar** — the day as a bar with a now-marker and your anchors ("47 min until Lunch"),
     plus one heads-up notification before the next one.
-  - **Habit tracker** — daily checkboxes and counters with forgiving 7-day dots ("5/7"), no streaks.
 - **Text input for widgets** — keyboard input never reaches the wallpaper, so widgets ask the host
   for a small input dialog (`ctx.prompt`).
 - **Usage monitor** — per-app foreground time recorded locally to SQLite (executable names only,
@@ -86,7 +85,7 @@ flowchart LR
 
     subgraph Page["WebView2 page (per monitor)"]
         Dash["dashboard.js<br/>grid · edit layout"]
-        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · focus · timer · day bar ·<br/>tracker · screen time"]
+        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · kanban · pomodoro ·<br/>day bar · screen time"]
     end
 
     Watch -- events --> Ctx
@@ -157,7 +156,7 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   PromptForm.cs           one-line text input on behalf of a widget (ctx.prompt)
   Widgets.cs              manifest loader, layout model
   wwwroot/                dashboard page (grid, edit mode)
-src/widgets/              clock, focus, timer, daybar, tracker, screentime
+src/widgets/              clock, kanban, timer (Pomodoro), daybar, screentime
 docs/                     roadmap, decisions log, progress notes
 ```
 
@@ -172,7 +171,8 @@ docs/                     roadmap, decisions log, progress notes
 | 4 | Widget system: manifests, grid layout, clock/timer/tracker | ✅ Done |
 | 3b | Composition hosting: flicker-free cursor/hover on the wallpaper | ✅ Done |
 | 5 | Usage monitor + per-app limits and enforcement | ✅ Done |
-| 6 | ADHD-friendly productivity widgets: focus list, visual timer, day bar, 7-day habit dots | ✅ Done (visual check pending) |
+| 6 | ADHD-friendly productivity widgets: focus list, visual timer, day bar, 7-day habit dots | ✅ Done |
+| 6b | Widget revisions: Kanban board (WIP limit), Pomodoro with host alarm chain; Focus + tracker removed | ✅ Done |
 | 7 | Visual design pass | Planned |
 | 8 | Website limits via browser extension | Planned |
 | 9 | Reminders, calendar widget | Planned |
