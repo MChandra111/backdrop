@@ -23,8 +23,6 @@ gets out of the way — pausing itself when a fullscreen app or game covers it.
 - **Settings window** (tray icon or `Ctrl+Alt+B`) — choose monitors, enable widgets per
   monitor, edit widget settings generated from each widget's schema.
 - **Tray-only app** — no taskbar button, no Alt-Tab entry, single instance.
-
-### Built, being verified
 - **Clickable wallpaper** — mouse input on the empty desktop is forwarded to the page (only
   while the desktop is focused, never through other windows; right-click stays Explorer's menu).
 - **Smart pausing** — a fullscreen app pauses only the monitor it covers (rendering stopped,
@@ -141,8 +139,9 @@ docs/                     roadmap, decisions log, progress notes
 | 0 | Scaffold, docs, build | ✅ Done |
 | 1 | Wallpaper core: WebView2 behind the icons, tray, Explorer-restart recovery | ✅ Done |
 | 2 | Multi-monitor, DPI, hot-plug, Settings window | ✅ Done |
-| 3 | Interactivity: mouse forwarding, page↔host messaging, fullscreen/battery pause | 🧪 Built, verifying |
-| 4 | Widget system: manifests, grid layout, clock/timer/tracker | 🧪 Built, verifying |
+| 3 | Interactivity: mouse forwarding, page↔host messaging, fullscreen/battery pause | ✅ Done |
+| 4 | Widget system: manifests, grid layout, clock/timer/tracker | ✅ Done |
+| 3b | Composition hosting: flicker-free cursor/hover on the wallpaper | 🚧 In progress |
 | 5 | Usage monitor + per-app limits and enforcement | Planned |
 | 6 | Website limits via browser extension | Planned |
 | 7 | Reminders, calendar widget | Planned |

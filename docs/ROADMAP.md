@@ -23,15 +23,20 @@ One phase per session. `/next-phase` picks the first phase with unchecked items.
 - [x] DPI-correct (PerMonitorV2), WM_DISPLAYCHANGE / hot-plug handling
 
 ## Phase 3 — Interactivity
-- [ ] Low-level mouse hook forwarding input only when desktop is foreground — built, awaiting owner check
-- [ ] Clickable button in widget page that calls back into the host — built, awaiting owner check
-- [ ] Pause rendering on fullscreen app/game and battery saver — built, awaiting owner check
+- [x] Low-level mouse hook forwarding input only when desktop is foreground
+- [x] Clickable button in widget page that calls back into the host
+- [x] Pause rendering on fullscreen app/game and battery saver
 
 ## Phase 4 — Widget system
-- [ ] Widget manifest (id, name, entry, default size, settings schema) + loader — built, awaiting owner check
-- [ ] Grid layout saved per monitor; enable/disable in Settings — built, awaiting owner check
-- [ ] Timer widget (countdown + stopwatch) — built, awaiting owner check
-- [ ] Tracker widget (habit checkboxes / counters) — built, awaiting owner check
+- [x] Widget manifest (id, name, entry, default size, settings schema) + loader
+- [x] Grid layout saved per monitor; enable/disable in Settings
+- [x] Timer widget (countdown + stopwatch)
+- [x] Tracker widget (habit checkboxes / counters)
+
+## Phase 3b — Composition hosting (fix)
+- [ ] Host WebView2 via CoreWebView2CompositionController + DirectComposition visual tree
+- [ ] Forward input with SendMouseInput (no cursor/hover flicker); deliberate CursorChanged handling
+- [ ] DPI, multi-monitor, Explorer restart, fullscreen pause, battery saver, edit-layout drag still work
 
 ## Phase 5 — Usage monitor
 - [ ] Foreground tracking via SetWinEventHook(EVENT_SYSTEM_FOREGROUND) → SQLite
