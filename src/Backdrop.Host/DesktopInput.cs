@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Microsoft.Web.WebView2.Core;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.WindowsAndMessaging;
@@ -7,14 +8,15 @@ namespace Backdrop.Host;
 
 /// <summary>
 /// Makes the wallpaper clickable. Explorer's icon list view covers our window and receives all
-/// mouse input, so we watch the mouse with a low-level hook and re-post the events to the WebView2
-/// under the cursor. The hook only exists while the desktop is the foreground window.
+/// mouse input, so we watch the mouse with a low-level hook and hand the events to the WebView2
+/// under the cursor (CoreWebView2CompositionController.SendMouseInput). The hook only exists while the desktop is the foreground window.
 /// </summary>
 internal sealed class DesktopInput : IDisposable
 {
     private const uint WM_MOUSEMOVE = 0x0200;
     private const uint WM_LBUTTONDOWN = 0x0201;
     private const uint WM_LBUTTONUP = 0x0202;
+    private const uint WM_MOUSEWHEEL = 0x020A;
 
     private readonly Func<Point, WallpaperWindow?> _windowAt;
     // Hook delegate kept in a field: Windows calls it for every mouse event, so it must never be GC'd.
@@ -96,10 +98,13 @@ internal sealed class DesktopInput : IDisposable
             try
             {
                 uint msg = (uint)wParam.Value;
-                if (msg is WM_MOUSEMOVE or WM_LBUTTONDOWN or WM_LBUTTONUP)
+                if (msg is WM_MOUSEMOVE or WM_LBUTTONDOWN or WM_LBUTTONUP or WM_MOUSEWHEEL)
                 {
                     var info = Marshal.PtrToStructure<MSLLHOOKSTRUCT>(lParam);
-                    Forward(msg, info.pt);
+                    // For WM_MOUSEWHEEL the high word of mouseData is the signed wheel delta
+                    // (+120 per notch away from the user).
+                    int wheel = msg == WM_MOUSEWHEEL ? (short)(info.mouseData >> 16) : 0;
+                    Forward(msg, info.pt, wheel);
                 }
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -113,7 +118,7 @@ internal sealed class DesktopInput : IDisposable
         return PInvoke.CallNextHookEx(null, code, wParam, lParam);
     }
 
-    private void Forward(uint msg, Point screen)
+    private void Forward(uint msg, Point screen, int wheelDelta)
     {
         if (msg == WM_LBUTTONDOWN)
         {
@@ -139,7 +144,14 @@ internal sealed class DesktopInput : IDisposable
             _lastTarget = target;
         }
 
-        target?.ForwardMouse(msg, screen, _leftDown);
+        var kind = msg switch
+        {
+            WM_LBUTTONDOWN => CoreWebView2MouseEventKind.LeftButtonDown,
+            WM_LBUTTONUP => CoreWebView2MouseEventKind.LeftButtonUp,
+            WM_MOUSEWHEEL => CoreWebView2MouseEventKind.Wheel,
+            _ => CoreWebView2MouseEventKind.Move,
+        };
+        target?.ForwardMouse(kind, screen, _leftDown, wheelDelta);
     }
 
     private bool IsOverDesktop(Point screen)
