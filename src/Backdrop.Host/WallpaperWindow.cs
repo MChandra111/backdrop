@@ -26,6 +26,7 @@ internal sealed class WallpaperWindow : Form
     // scale, visibility and suspend work exactly as with a normal controller.
     private CoreWebView2CompositionController? _controller;
     private CompositionHost? _composition;
+    private WebViewHelperWindows? _helperWindows;
     private bool _pageLoaded;
     private bool _paused;
     private bool _powerSaver;
@@ -199,10 +200,16 @@ internal sealed class WallpaperWindow : Form
         {
             _controller.SendMouseInput(kind, keys, unchecked((uint)wheelDelta), pt[0]);
             _mouseInside = true;
+            if (kind == CoreWebView2MouseEventKind.LeftButtonDown)
+            {
+                Log.Info($"{_monitor.DeviceName}: click forwarded at client ({pt[0].X},{pt[0].Y}).");
+            }
         }
-        catch (Exception ex) when (ex is COMException or InvalidOperationException or ObjectDisposedException)
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            // Controller closed underneath us (Explorer restart in progress); the rebuild follows.
+            // Expected only while Explorer restarts (controller closed underneath us); anything
+            // else is a real bug, so log it. Never let it escape: we're inside the mouse hook.
+            Log.Error($"{_monitor.DeviceName}: SendMouseInput({kind}) failed", ex);
         }
     }
 
@@ -258,6 +265,8 @@ internal sealed class WallpaperWindow : Form
                 c.Close();
             }
 
+            _helperWindows?.Dispose();
+            _helperWindows = null;
             _composition?.Dispose();
             _composition = null;
         }
@@ -309,7 +318,7 @@ internal sealed class WallpaperWindow : Form
             // DPI of the monitor we cover. The controller lets us switch off automatic detection
             // and set the correct scale ourselves; the WinForms control doesn't expose that.
             // Visual hosting: the WebView renders into a DirectComposition visual on our window
-            // instead of creating child windows, and receives input only via SendMouseInput.
+            // and receives input only via SendMouseInput (see CompositionHost for why).
             var controller = await env.CreateCoreWebView2CompositionControllerAsync(Handle);
             if (IsDisposed)
             {
@@ -329,6 +338,9 @@ internal sealed class WallpaperWindow : Form
             controller.IsVisible = true;
 
             var core = controller.CoreWebView2;
+            // The browser process's invisible helper window would otherwise swallow real clicks
+            // meant for the desktop (see WebViewHelperWindows).
+            _helperWindows = new WebViewHelperWindows(core.BrowserProcessId);
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
@@ -342,6 +354,7 @@ internal sealed class WallpaperWindow : Form
             core.NavigationCompleted += (_, _) =>
             {
                 _pageLoaded = true;
+                _helperWindows?.ApplyAll();
                 PostMonitorInfoToPage();
                 PostPowerStateToPage();
                 if (_layout is not null)
@@ -401,6 +414,7 @@ internal sealed class WallpaperWindow : Form
             if (!_paused)
             {
                 controller.IsVisible = true; // also resumes a suspended WebView
+                _helperWindows?.ApplyAll();
                 return;
             }
 

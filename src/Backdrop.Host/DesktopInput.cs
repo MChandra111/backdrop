@@ -133,6 +133,11 @@ internal sealed class DesktopInput : IDisposable
         // is under the cursor, the click belongs to it, not to the wallpaper behind it.
         if (!IsOverDesktop(screen))
         {
+            if (msg == WM_LBUTTONDOWN)
+            {
+                Log.Info($"Click at {screen} not forwarded: window under cursor isn't the desktop icon view.");
+            }
+
             LeaveCurrent();
             return;
         }
