@@ -70,3 +70,5 @@ GetCurrentThreadId
 AttachThreadInput
 BringWindowToTop
 SetForegroundWindow
+// Widget prompt: last-resort foreground acquisition (PromptForm.cs)
+keybd_event

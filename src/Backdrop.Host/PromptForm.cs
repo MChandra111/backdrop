@@ -45,6 +45,10 @@ internal sealed class PromptForm : Form
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         AcceptButton = ok;    // Enter
         CancelButton = cancel; // Esc
+        // A button's DialogResult closes only a *modal* form (ShowDialog); this one is shown
+        // modeless so the wallpaper keeps running, so close explicitly.
+        ok.Click += (_, _) => { DialogResult = DialogResult.OK; Close(); };
+        cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
 
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill };
         buttons.Controls.AddRange([cancel, ok]);
@@ -70,6 +74,27 @@ internal sealed class PromptForm : Form
         Activate();
         ForceForeground((HWND)Handle);
         _input.Focus();
+
+        // Explorer can take the foreground back while it finishes processing the click that
+        // opened us (seen on Win10). Check once shortly after; one-shot, not a poll.
+        var recheck = new System.Windows.Forms.Timer { Interval = 250 };
+        recheck.Tick += (_, _) =>
+        {
+            recheck.Dispose();
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            HWND foreground = PInvoke.GetForegroundWindow();
+            if (foreground != (HWND)Handle)
+            {
+                Log.Info($"Prompt lost the foreground to {Win32Text.ClassName(foreground)}; taking it back.");
+                ForceForeground((HWND)Handle, tapAlt: true);
+                _input.Focus();
+            }
+        };
+        recheck.Start();
     }
 
     /// <summary>
@@ -78,7 +103,7 @@ internal sealed class PromptForm : Form
     /// plain Activate() may just flash the taskbar button. Temporarily attaching our input queue
     /// to the foreground thread makes us share its "may set foreground" right for this one call.
     /// </summary>
-    private static unsafe void ForceForeground(HWND hwnd)
+    private static unsafe void ForceForeground(HWND hwnd, bool tapAlt = false)
     {
         HWND foreground = PInvoke.GetForegroundWindow();
         if (foreground == hwnd || foreground.IsNull)
@@ -93,7 +118,18 @@ internal sealed class PromptForm : Form
         try
         {
             PInvoke.BringWindowToTop(hwnd);
-            PInvoke.SetForegroundWindow(hwnd);
+            if (tapAlt || !PInvoke.SetForegroundWindow(hwnd))
+            {
+                // Still refused (seen on Win10 when the click came through the wallpaper: Explorer
+                // got the real input, we only forwarded it). A process that generated the last
+                // input event may take the foreground, so tap Alt — no character is typed and, with
+                // the desktop in front, no menu opens — then ask again.
+                const byte VK_MENU = 0x12;
+                PInvoke.keybd_event(VK_MENU, 0, 0, 0);
+                PInvoke.keybd_event(VK_MENU, 0, Windows.Win32.UI.Input.KeyboardAndMouse.KEYBD_EVENT_FLAGS.KEYEVENTF_KEYUP, 0);
+                bool ok = PInvoke.SetForegroundWindow(hwnd);
+                Log.Info($"Prompt: foreground after Alt tap = {ok}.");
+            }
         }
         finally
         {

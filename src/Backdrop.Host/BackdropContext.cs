@@ -373,7 +373,9 @@ internal sealed class BackdropContext : ApplicationContext
                 name = u.DisplayName,
                 seconds = Math.Round(u.Seconds),
                 limitSeconds = limits.TryGetValue(u.Exe, out int l) ? l : (int?)null,
-                blocked = RulesEngine.Evaluate(_config.Rules, u.Exe, TimeSpan.FromSeconds(u.Seconds), now).Blocked,
+                // Same view as the Enforcer: protected processes are never blocked, whatever the rules say.
+                blocked = !ProcessIdentity.IsProtected(u.Exe)
+                    && RulesEngine.Evaluate(_config.Rules, u.Exe, TimeSpan.FromSeconds(u.Seconds), now).Blocked,
             }),
         };
     }

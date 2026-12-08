@@ -30,6 +30,9 @@ internal sealed class PauseBlockingForm : Form
         _pause = new Button { AutoSize = true, Enabled = false, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         CancelButton = cancel;
+        // DialogResult on a button closes only a modal form; this one is modeless (Show()).
+        _pause.Click += (_, _) => { DialogResult = DialogResult.OK; Close(); };
+        cancel.Click += (_, _) => { DialogResult = DialogResult.Cancel; Close(); };
 
         var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill };
         buttons.Controls.AddRange([cancel, _pause]);
