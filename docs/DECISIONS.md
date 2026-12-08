@@ -52,3 +52,9 @@ One line each: date — decision — why.
 - 2026-12-07 — Pause blocking: 30 s countdown dialog, then 1 h (or until Resume) — friction by design; tracking continues.
 - 2026-12-07 — Screen time widget refreshed by host push when the desktop comes to the front (+ on mount) — the only time it's visible, so no timer.
 - 2026-12-07 — Roadmap: ADHD productivity widgets (Phase 6) then a visual design pass with the owner (Phase 7) before websites/calendar.
+- 2026-12-07 — Widget text input via a host dialog (ctx.prompt → PromptForm, topmost, AttachThreadInput to take the foreground from Explorer's desktop) — keyboard is never forwarded to the wallpaper; one prompt at a time, 200-char cap.
+- 2026-12-07 — Phase 6 widgets chosen from ADHD research (CBT skills: one list, prioritising, external time cues): Focus (Now/Next/Later), visual Timer, Day bar, 7-day tracker dots. Skipped Eisenhower, Kanban, strict Pomodoro, body doubling, full time-blocking.
+- 2026-12-07 — Focus widget: exactly one Now, Next ≤ 3, Later collapsed; no drag, priorities, due dates or overdue red; every change has an 8 s Undo — low friction, nothing to feel behind on.
+- 2026-12-07 — Timer never forces breaks: at zero the user picks Keep going (stopwatch continues from the focus time) / Break 5 / Stop; stored Phase 4 timer state is migrated on load.
+- 2026-12-07 — Day bar redraws on minute boundaries (5 min under battery saver) and keeps exactly one host alarm, re-sent only when its target changes; neutral wording, no "behind" messaging.
+- 2026-12-07 — Habit tracker shows done-N-of-last-7 dots instead of streaks — progress without resets or red misses.

@@ -50,9 +50,13 @@ One phase per session. `/next-phase` picks the first phase with unchecked items.
 ## Phase 6 — Productivity widgets (ADHD-focused)
 Chosen from research on what helps adults with ADHD (time blindness, task initiation, overwhelm);
 items are refined by the session that builds them.
-- [ ] Host text prompt for widgets (keyboard isn't forwarded to the wallpaper)
-- [ ] 3–4 widgets picked from the research (e.g. visual Pomodoro, small WIP-limited board, "one thing now")
-- [ ] Widget guide + README updated
+- [x] Host text prompt for widgets (`ctx.prompt` → small focused input dialog; keyboard isn't forwarded)
+- [x] Focus widget: Now (exactly one + tiny first step) / Next (≤ 3) / Later inbox, Done today, Undo
+- [x] Timer upgrade: shrinking ring, one-click 5/10/15/25 presets, at zero Keep going / Break 5 / Stop
+- [x] Day bar widget: day bar with now-marker, anchors from Settings, "N min until X", one heads-up alarm
+- [x] Habit tracker: forgiving 7-day dots ("5/7"), no streaks or resets
+- [x] Widget guide + README updated
+- [ ] Owner's visual check of all widgets on the real wallpaper (first step of Phase 7)
 
 ## Phase 7 — Visual design pass (with the owner)
 Function first was the rule so far; this phase makes it look good before more features land.
