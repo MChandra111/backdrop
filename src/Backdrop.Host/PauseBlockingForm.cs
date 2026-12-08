@@ -12,6 +12,7 @@ internal sealed class PauseBlockingForm : Form
     private readonly System.Windows.Forms.Timer _tick = new() { Interval = 1000 };
     private readonly Button _pause;
     private readonly Label _status;
+    private readonly Meter _meter;
     private int _left = CountdownSeconds;
 
     public PauseBlockingForm()
@@ -26,7 +27,8 @@ internal sealed class PauseBlockingForm : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
         Padding = new Padding(16);
 
-        _status = new Label { AutoSize = true, Font = new Font(Font.FontFamily, 11f), Margin = new Padding(3, 3, 3, 12) };
+        _status = new Label { AutoSize = true, Font = Theme.Ui(10.5f), ForeColor = Theme.Ink2, Margin = new Padding(3, 3, 3, 12) };
+        _meter = new Meter { Height = 4, Dock = DockStyle.Fill, Margin = new Padding(3, 6, 3, 10) };
         _pause = new Button { AutoSize = true, Enabled = false, DialogResult = DialogResult.OK };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         CancelButton = cancel;
@@ -38,6 +40,7 @@ internal sealed class PauseBlockingForm : Form
         buttons.Controls.AddRange([cancel, _pause]);
 
         var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
+        layout.Controls.Add(new Label { AutoSize = true, Text = "Pause all blocking?", Font = Theme.Ui(13f, FontStyle.Bold), Margin = new Padding(3, 3, 3, 8) });
         layout.Controls.Add(new Label
         {
             AutoSize = true,
@@ -45,9 +48,12 @@ internal sealed class PauseBlockingForm : Form
             Text = "Pausing turns off all app blocking for 1 hour (or until you choose Resume blocking " +
                    "in the tray). Usage is still recorded.",
         });
+        layout.Controls.Add(_meter);
         layout.Controls.Add(_status);
         layout.Controls.Add(buttons);
         Controls.Add(layout);
+        Theme.Primary(_pause);
+        Theme.ApplyWindow(this);
 
         // A UI timer only while this dialog is open — not a background poll.
         _tick.Tick += (_, _) => Count();
@@ -71,6 +77,32 @@ internal sealed class PauseBlockingForm : Form
     {
         _status.Text = _left > 0 ? $"Still want to pause? You can confirm in {_left} s." : "You can pause now.";
         _pause.Text = _left > 0 ? $"Pause ({_left})" : "Pause for 1 hour";
+        _meter.Fraction = 1f - (float)_left / CountdownSeconds;
+    }
+
+    /// <summary>
+    /// Thin countdown bar in the accent colour. The stock ProgressBar can't be recoloured while
+    /// visual styles are on, so this paints itself (only when the value changes, once a second).
+    /// </summary>
+    private sealed class Meter : Control
+    {
+        private float _fraction;
+
+        public Meter() => SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+
+        public float Fraction
+        {
+            get => _fraction;
+            set { _fraction = Math.Clamp(value, 0f, 1f); Invalidate(); }
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            using var rail = new SolidBrush(Theme.Edge);
+            using var fill = new SolidBrush(Theme.Accent);
+            e.Graphics.FillRectangle(rail, ClientRectangle);
+            e.Graphics.FillRectangle(fill, 0, 0, (int)(Width * _fraction), Height);
+        }
     }
 
     protected override void Dispose(bool disposing)

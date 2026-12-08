@@ -37,7 +37,7 @@ internal sealed class PromptForm : Form
             Width = 360,
             MaxLength = MaxLength,
             PlaceholderText = placeholder,
-            Font = new Font(Font.FontFamily, 11f),
+            Font = Theme.Ui(11f),
             Margin = new Padding(3, 3, 3, 10),
         };
 
@@ -58,6 +58,8 @@ internal sealed class PromptForm : Form
         layout.Controls.Add(_input);
         layout.Controls.Add(buttons);
         Controls.Add(layout);
+        Theme.Primary(ok);
+        Theme.ApplyWindow(this);
 
         FormClosing += (_, _) =>
         {
