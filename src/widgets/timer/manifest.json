@@ -1,13 +1,16 @@
 {
   "id": "timer",
-  "name": "Timer",
+  "name": "Pomodoro",
   "entry": "widget.js",
   "style": "widget.css",
   "defaultSize": { "w": 4, "h": 2 },
   "defaultEnabled": true,
   "settings": [
-    { "key": "defaultMinutes", "label": "Default minutes", "type": "number", "default": 10,
-      "help": "Highlighted preset (5, 10, 15, 25 are one click). Other values add a Start button." },
-    { "key": "doneText", "label": "Notification text", "type": "string", "default": "Time's up — keep going, take a break, or stop" }
+    { "key": "focusMinutes", "label": "Focus minutes", "type": "number", "default": 25 },
+    { "key": "shortBreakMinutes", "label": "Short break minutes", "type": "number", "default": 5 },
+    { "key": "longBreakMinutes", "label": "Long break minutes", "type": "number", "default": 15 },
+    { "key": "rounds", "label": "Pomodoros before a long break", "type": "number", "default": 4 },
+    { "key": "stopAfterSet", "label": "Stop after the long break", "type": "boolean", "default": true,
+      "help": "Off: the cycle keeps going until you pause or reset it." }
   ]
 }

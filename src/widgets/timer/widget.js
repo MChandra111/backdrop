@@ -1,20 +1,29 @@
-// Timer widget: visual focus timer (shrinking ring + digits) and a stopwatch for flowtime.
-// Presets start with one click. At zero nothing is forced: "Keep going" switches to counting up
-// (the stopwatch continues from the focus time), "Break 5" starts a short break, "Stop" resets.
+// Pomodoro widget: focus → short break → … → long break after every N focus rounds, each phase
+// starting by itself. Shrinking ring + digits, round dots for the current set, "N today".
 //
-// Times are stored as absolute timestamps (endAt/startAt), so the display is right after a
-// reload, a suspend under a fullscreen app, or sleep. The countdown's notification is scheduled
-// on the host (ctx.setAlarm), which keeps running while this page is suspended.
-const PRESETS = [5, 10, 15, 25];
-const BREAK_MIN = 5;
+// Nothing here relies on page timers running: the state is an anchor (phase index k + the epoch ms
+// that phase started), and the current phase is derived by walking phase lengths from the anchor
+// to "now". So the widget is right after a reload, a suspend under a fullscreen app, or sleep.
+// The notifications are a chain of host alarms (ctx.setAlarm with a list), one per upcoming phase
+// end, scheduled whenever the plan changes — the host fires them even while this page is frozen.
 const RING_R = 52;
 const RING_C = 2 * Math.PI * RING_R;
+const MAX_CHAIN = 32;          // host limit per widget instance
+const TOP_UP_BELOW = 6;        // endless mode: re-send the chain when fewer phase ends remain
 
 export function mount(root, ctx) {
-  const defaultMs = Math.min(24 * 60, Math.max(1, Number(ctx.settings.defaultMinutes) || 10)) * 60000;
-  const doneText = String(ctx.settings.doneText || "Time's up — keep going, take a break, or stop");
+  const minutes = (v, d) => Math.min(24 * 60, Math.max(1, Number(v) || d));
+  const lenMs = {
+    focus: minutes(ctx.settings.focusMinutes, 25) * 60000,
+    short: minutes(ctx.settings.shortBreakMinutes, 5) * 60000,
+    long: minutes(ctx.settings.longBreakMinutes, 15) * 60000,
+  };
+  const rounds = Math.min(12, Math.max(1, Math.round(Number(ctx.settings.rounds) || 4)));
+  const stopAfterSet = ctx.settings.stopAfterSet !== false;
+  const setLen = 2 * rounds; // phases per set: focus, break, focus, break, …, focus, long break
+
   const s = load();
-  const save = () => ctx.storage.set("state", s);
+  const save = () => ctx.storage.set("pomodoro", s);
 
   root.innerHTML = `
     <div class="dial">
@@ -27,46 +36,143 @@ export function mount(root, ctx) {
       <div class="center"><div class="display num"></div><div class="caption"></div></div>
     </div>
     <div class="side">
-      <div class="tabs"><button data-mode="countdown">Timer</button><button data-mode="stopwatch">Stopwatch</button></div>
+      <div class="title">Pomodoro</div>
+      <div class="dots"></div>
+      <div class="today"></div>
       <div class="row controls"></div>
     </div>`;
   const display = root.querySelector(".display");
   const caption = root.querySelector(".caption");
   const ring = root.querySelector(".ring");
   const disc = root.querySelector(".disc");
+  const dots = root.querySelector(".dots");
+  const today = root.querySelector(".today");
   const controls = root.querySelector(".controls");
-  let timer = 0;
+  let tick = 0, midnight = 0;
+  let chainEnds = [];      // phase ends currently scheduled on the host (this page's view)
+  let shownKey = "";       // status|k last rendered into the controls
 
-  /** Stored state, migrated from the Phase 4 shape ({mode, cd:{durationMs,endAt,remainingMs}, sw}). */
+  /** status: idle | running | paused. k: phase index (counts across sets). */
   function load() {
-    const v = ctx.storage.get("state", null);
+    const v = ctx.storage.get("pomodoro", null);
     const num = (x, d) => (Number.isFinite(x) ? x : d);
-    const durationMs = num(v?.cd?.durationMs, defaultMs);
     return {
-      mode: v?.mode === "stopwatch" ? "stopwatch" : "countdown",
-      cd: {
-        durationMs,
-        endAt: num(v?.cd?.endAt, null),
-        remainingMs: num(v?.cd?.remainingMs, durationMs),
-        kind: v?.cd?.kind === "break" ? "break" : "focus",
-        // Last focus length, so "Back to it" after a break restarts the same amount.
-        focusMs: num(v?.cd?.focusMs, durationMs),
-      },
-      sw: { startAt: num(v?.sw?.startAt, null), elapsedMs: num(v?.sw?.elapsedMs, 0) },
+      status: ["running", "paused"].includes(v?.status) ? v.status : "idle",
+      k: Math.max(0, Math.floor(num(v?.k, 0))),
+      phaseStart: num(v?.phaseStart, 0),
+      remainingMs: num(v?.remainingMs, 0),
+      setDone: !!v?.setDone,
+      day: typeof v?.day === "string" ? v.day : "",
+      count: Math.max(0, num(v?.count, 0)),
     };
   }
 
-  const now = () => Date.now();
-  const cdRemaining = () => (s.cd.endAt != null ? Math.max(0, s.cd.endAt - now()) : s.cd.remainingMs);
-  const swElapsed = () => s.sw.elapsedMs + (s.sw.startAt != null ? now() - s.sw.startAt : 0);
-  const finished = () => s.cd.endAt == null && s.cd.remainingMs <= 0;
-  const running = () => (s.mode === "countdown" ? s.cd.endAt != null : s.sw.startAt != null);
+  // ------------------------------------------------------------------ the cycle
 
-  function fmt(ms, ceil) {
-    const total = ceil ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
-    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
-    const mm = String(m).padStart(2, "0"), ss = String(sec).padStart(2, "0");
-    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  const now = () => Date.now();
+  /** focus | short | long for phase index k. */
+  function kindOf(k) {
+    const i = k % setLen;
+    return i % 2 === 0 ? "focus" : i === setLen - 1 ? "long" : "short";
+  }
+  const dur = (k) => lenMs[kindOf(k)];
+  const endsSet = (k) => k % setLen === setLen - 1;
+  const dayKey = (ms) => {
+    const d = new Date(ms);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+
+  /** A focus phase finished at `end`: count it for that (local) day. */
+  function credit(end) {
+    const key = dayKey(end);
+    if (key !== s.day) { s.day = key; s.count = 0; }
+    s.count++;
+  }
+
+  /** Walk the running cycle forward to `now`. Returns true if the phase changed. */
+  function catchUp() {
+    if (s.status !== "running") return false;
+    let moved = false;
+    while (now() >= s.phaseStart + dur(s.k)) {
+      const end = s.phaseStart + dur(s.k);
+      if (kindOf(s.k) === "focus") credit(end);
+      moved = true;
+      if (stopAfterSet && endsSet(s.k)) {
+        // One full set done: wait at the start of the next one.
+        s.k++;
+        s.status = "idle";
+        s.setDone = true;
+        break;
+      }
+      s.k++;
+      s.phaseStart = end; // auto-start: the next phase began exactly when this one ended
+    }
+    if (moved) save();
+    return moved;
+  }
+
+  /** Text announcing the change at the end of phase k. */
+  function endText(k) {
+    const next = kindOf(k + 1);
+    const mins = (ms) => `${Math.round(ms / 60000)} min`;
+    if (kindOf(k) === "focus") {
+      return next === "long"
+        ? `${rounds} pomodoros done — long break, ${mins(lenMs.long)}`
+        : `Pomodoro done — break, ${mins(lenMs.short)}`;
+    }
+    if (kindOf(k) === "long" && stopAfterSet) return "Long break over — set complete";
+    return `Break over — focus, ${mins(lenMs.focus)}`;
+  }
+
+  /** (Re)schedule the host's notification chain from the current phase on. */
+  function scheduleChain() {
+    chainEnds = [];
+    if (s.status !== "running") { ctx.setAlarm(null); return; }
+    const list = [];
+    let k = s.k, end = s.phaseStart + dur(k);
+    while (list.length < MAX_CHAIN) {
+      if (end > now()) { list.push({ at: end, text: endText(k) }); chainEnds.push(end); }
+      if (stopAfterSet && endsSet(k)) break;
+      k++;
+      end += dur(k);
+    }
+    ctx.setAlarm(list);
+  }
+
+  // ------------------------------------------------------------------ actions
+
+  function start() {
+    s.status = "running";
+    s.setDone = false;
+    s.phaseStart = now();
+  }
+
+  function pause() {
+    catchUp();
+    if (s.status !== "running") return;
+    s.remainingMs = Math.max(0, s.phaseStart + dur(s.k) - now());
+    s.status = "paused";
+  }
+
+  function resume() {
+    // Continue the phase where it stopped: shift its start so remainingMs is left.
+    s.status = "running";
+    s.phaseStart = now() - (dur(s.k) - s.remainingMs);
+  }
+
+  function skip() {
+    catchUp();
+    const wasPaused = s.status === "paused";
+    if (stopAfterSet && endsSet(s.k)) { reset(); s.setDone = true; return; } // skipped the long break
+    s.k++;
+    if (wasPaused) s.remainingMs = dur(s.k);
+    else { s.status = "running"; s.phaseStart = now(); s.setDone = false; }
+  }
+
+  function reset() {
+    s.status = "idle";
+    s.k = 0;
+    s.setDone = false;
   }
 
   function button(label, onClick, cls = "", title = "") {
@@ -74,162 +180,106 @@ export function mount(root, ctx) {
     b.textContent = label;
     b.className = cls;
     if (title) b.title = title;
-    b.addEventListener("click", () => { onClick(); save(); render(); });
+    b.addEventListener("click", () => { onClick(); save(); scheduleChain(); render(); });
     return b;
-  }
-
-  // ------------------------------------------------------------------ actions
-
-  function startCountdown(ms, kind) {
-    s.mode = "countdown";
-    s.cd.kind = kind;
-    s.cd.durationMs = ms;
-    if (kind === "focus") s.cd.focusMs = ms;
-    s.cd.remainingMs = ms;
-    s.cd.endAt = now() + ms;
-    ctx.setAlarm(s.cd.endAt, kind === "break" ? "Break's over — ready when you are" : doneText);
-  }
-
-  function pauseCountdown() {
-    s.cd.remainingMs = cdRemaining();
-    s.cd.endAt = null;
-    ctx.setAlarm(null);
-  }
-
-  function resumeCountdown() {
-    s.cd.endAt = now() + s.cd.remainingMs;
-    ctx.setAlarm(s.cd.endAt, s.cd.kind === "break" ? "Break's over — ready when you are" : doneText);
-  }
-
-  function stopCountdown() {
-    s.cd.endAt = null;
-    s.cd.kind = "focus";
-    s.cd.durationMs = s.cd.focusMs;
-    s.cd.remainingMs = s.cd.durationMs;
-    ctx.setAlarm(null);
-  }
-
-  /** "Keep going": carry on in flow, counting up from the focus time already spent. */
-  function keepGoing() {
-    const spent = s.cd.durationMs;
-    stopCountdown();
-    s.mode = "stopwatch";
-    s.sw.elapsedMs = spent;
-    s.sw.startAt = now();
-  }
-
-  function addFive() {
-    s.cd.durationMs += 5 * 60000;
-    if (s.cd.endAt != null) {
-      s.cd.endAt += 5 * 60000;
-      ctx.setAlarm(s.cd.endAt, s.cd.kind === "break" ? "Break's over — ready when you are" : doneText);
-    } else {
-      s.cd.remainingMs += 5 * 60000;
-    }
   }
 
   // ------------------------------------------------------------------ rendering
 
-  function renderControls() {
-    controls.replaceChildren();
-    if (s.mode === "countdown") {
-      if (finished()) {
-        if (s.cd.kind === "break") {
-          controls.append(
-            button(`Back to it (${Math.round(s.cd.focusMs / 60000)} min)`, () => startCountdown(s.cd.focusMs, "focus"), "primary"),
-            button("Stop", stopCountdown));
-        } else {
-          controls.append(
-            button("Keep going", keepGoing, "primary", "Stay in flow: count up from here"),
-            button(`Break ${BREAK_MIN}`, () => startCountdown(BREAK_MIN * 60000, "break")),
-            button("Stop", stopCountdown));
-        }
-        return;
-      }
+  function fmt(ms) {
+    const total = Math.ceil(ms / 1000);
+    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
+    const mm = String(m).padStart(2, "0"), ss = String(sec).padStart(2, "0");
+    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+  }
 
-      const isRunning = s.cd.endAt != null;
-      const idle = !isRunning && s.cd.remainingMs === s.cd.durationMs;
-      if (idle) {
-        // One click starts: the presets are the main controls.
-        for (const m of PRESETS) {
-          const cls = m * 60000 === s.cd.durationMs ? "preset primary" : "preset";
-          controls.append(button(String(m), () => startCountdown(m * 60000, "focus"), cls, `Start ${m} minutes`));
-        }
-        if (!PRESETS.includes(s.cd.durationMs / 60000)) {
-          controls.append(button("Start", () => startCountdown(s.cd.durationMs, "focus"), "primary"));
-        }
-      } else {
-        controls.append(
-          button(isRunning ? "Pause" : "Resume", isRunning ? pauseCountdown : resumeCountdown, "primary"),
-          button("+5", addFive, "", "5 more minutes"),
-          button("Stop", stopCountdown));
-      }
+  function renderControls() {
+    shownKey = `${s.status}|${s.k}`;
+    controls.replaceChildren();
+    if (s.status === "idle") {
+      controls.append(button(s.setDone ? "Start again" : "Start", start, "primary"));
+      if (s.k % setLen !== 0) controls.append(button("Reset", reset, "", "Back to round 1"));
     } else {
-      const isRunning = s.sw.startAt != null;
       controls.append(
-        button(isRunning ? "Pause" : "Start", () => {
-          if (isRunning) { s.sw.elapsedMs = swElapsed(); s.sw.startAt = null; }
-          else { s.sw.startAt = now(); }
-        }, "primary"),
-        button("Reset", () => { s.sw.startAt = null; s.sw.elapsedMs = 0; }));
+        s.status === "running" ? button("Pause", pause, "primary") : button("Resume", resume, "primary"),
+        button("Skip", skip, "", "End this phase now"),
+        button("Reset", reset, "", "Stop and go back to round 1"));
     }
   }
 
-  // Full redraw after a user action (buttons change with the state).
+  function renderDots() {
+    const i = s.k % setLen;
+    const done = Math.floor(i / 2) + (i % 2); // focus rounds finished in this set
+    const current = s.status !== "idle" && kindOf(s.k) === "focus" ? Math.floor(i / 2) : -1;
+    dots.replaceChildren();
+    for (let r = 0; r < rounds; r++) {
+      const d = document.createElement("span");
+      d.className = r < done ? "dot done" : r === current ? "dot current" : "dot";
+      dots.append(d);
+    }
+    dots.title = `${done} of ${rounds} before the long break`;
+  }
+
   function render() {
     renderControls();
     update();
   }
 
-  /** Ring = fraction of the time left (countdown) or of the current hour (stopwatch). */
+  /** Ring = fraction of the phase left. */
   function setRing(fraction) {
     const f = Math.min(1, Math.max(0, fraction));
     ring.style.strokeDashoffset = String(RING_C * (1 - f));
-    // The filled disc shrinks with the ring: time you can see leaving.
     disc.style.transform = `scale(${0.15 + 0.85 * f})`;
   }
 
-  // Display-only refresh; this is what ticks. Buttons are NOT rebuilt here (except once when the
-  // countdown reaches zero): replacing a button between mousedown and mouseup swallows the click.
+  // Display refresh; this is what ticks. Buttons are only rebuilt when the phase or status changed
+  // (replacing a button between mousedown and mouseup would swallow the click).
   function update() {
-    clearTimeout(timer);
-    for (const b of root.querySelectorAll(".tabs button")) b.classList.toggle("active", b.dataset.mode === s.mode);
-    root.classList.toggle("break", s.mode === "countdown" && s.cd.kind === "break");
+    clearTimeout(tick);
+    catchUp();
+    if (`${s.status}|${s.k}` !== shownKey) renderControls();
 
-    if (s.mode === "countdown") {
-      const left = cdRemaining();
-      if (s.cd.endAt != null && left <= 0) {
-        // Reached zero: freeze and offer the choices; the host shows the notification.
-        s.cd.endAt = null;
-        s.cd.remainingMs = 0;
-        save();
-        renderControls();
-      }
-      display.textContent = fmt(left, true);
-      setRing(s.cd.durationMs > 0 ? left / s.cd.durationMs : 0);
-      caption.textContent = finished()
-        ? (s.cd.kind === "break" ? "Break over" : "Time's up")
-        : s.cd.kind === "break" ? "Break" : s.cd.endAt != null ? "Focus" : left === s.cd.durationMs ? "Pick minutes" : "Paused";
-      root.classList.toggle("done", finished());
-    } else {
-      const elapsed = swElapsed();
-      display.textContent = fmt(elapsed, false);
-      setRing((elapsed % 3600000) / 3600000);
-      caption.textContent = s.sw.startAt != null ? "In flow" : elapsed > 0 ? "Paused" : "Count up";
-      root.classList.remove("done");
-    }
+    const kind = kindOf(s.k);
+    const left = s.status === "running" ? s.phaseStart + dur(s.k) - now()
+      : s.status === "paused" ? s.remainingMs : dur(s.k);
+    display.textContent = fmt(Math.max(0, left));
+    setRing(left / dur(s.k));
+    const label = { focus: "Focus", short: "Break", long: "Long break" }[kind];
+    caption.textContent = s.status === "paused" ? "Paused"
+      : s.status === "idle" ? (s.setDone ? "Set done" : "Ready") : label;
+    root.classList.toggle("break", kind !== "focus" && s.status !== "idle");
+    root.classList.toggle("idle", s.status === "idle");
+    renderDots();
+    const n = s.day === dayKey(now()) ? s.count : 0;
+    today.textContent = n === 1 ? "1 pomodoro today" : `${n} pomodoros today`;
 
-    if (running()) {
-      // Tick only while something runs; idle otherwise. Coarser under battery saver.
-      timer = setTimeout(update, ctx.powerSaver ? 1000 : 250);
+    if (s.status === "running") {
+      // Endless mode: keep the host's chain stocked. Done mid-phase (≥ 5 s after a change) so a
+      // re-send can never cancel the alarm for a phase end the host is just about to fire.
+      const ahead = chainEnds.filter((e) => e > now()).length;
+      if (!stopAfterSet && ahead < TOP_UP_BELOW && now() - s.phaseStart > 5000) scheduleChain();
+      // Tick only while running; coarser under battery saver.
+      tick = setTimeout(update, ctx.powerSaver ? 1000 : 250);
     }
   }
 
-  for (const b of root.querySelectorAll(".tabs button")) {
-    b.addEventListener("click", () => { s.mode = b.dataset.mode; save(); render(); });
+  // "N today" must reset at local midnight even when nothing ticks: one one-shot timer.
+  function armMidnight() {
+    const next = new Date();
+    next.setHours(24, 0, 2, 0);
+    midnight = setTimeout(() => { update(); armMidnight(); }, next - new Date());
   }
 
-  ctx.onPowerChange(() => render());
+  ctx.onPowerChange(() => update());
+  catchUp();
+  scheduleChain(); // after a reload/restart the host has no alarms (or stale ones): re-send
   render();
-  return { unmount: () => clearTimeout(timer) };
+  armMidnight();
+  return {
+    unmount: () => {
+      clearTimeout(tick);
+      clearTimeout(midnight);
+      ctx.setAlarm(null); // widget removed (or remounted, which re-sends the chain right after)
+    },
+  };
 }
