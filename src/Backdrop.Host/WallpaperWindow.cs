@@ -32,6 +32,7 @@ internal sealed class WallpaperWindow : Form
     private bool _powerSaver;
     private int _pingCount;
     private bool _mouseInside;
+    private Point _lastMovePoint = new(int.MinValue, int.MinValue);
     private object? _layout;
 
     public WallpaperWindow(DesktopTarget target, MonitorInfo monitor, Task<CoreWebView2Environment> environment)
@@ -198,7 +199,17 @@ internal sealed class WallpaperWindow : Form
         var keys = leftDown ? CoreWebView2MouseEventVirtualKeys.LeftButton : CoreWebView2MouseEventVirtualKeys.None;
         try
         {
+            // A press must never be the first thing the page hears about the pointer: the hook is
+            // off while other apps are focused (and we send Leave then), so right after Win+D the
+            // first event can be a button-down at a spot the page never saw a move to. Send the
+            // move first so Chromium has a hover target before the press.
+            if (kind != CoreWebView2MouseEventKind.Move && (!_mouseInside || pt[0] != _lastMovePoint))
+            {
+                _controller.SendMouseInput(CoreWebView2MouseEventKind.Move, keys, 0, pt[0]);
+            }
+
             _controller.SendMouseInput(kind, keys, unchecked((uint)wheelDelta), pt[0]);
+            _lastMovePoint = pt[0];
             _mouseInside = true;
             if (kind == CoreWebView2MouseEventKind.LeftButtonDown)
             {
@@ -351,6 +362,22 @@ internal sealed class WallpaperWindow : Form
             core.SetVirtualHostNameToFolderMapping(
                 VirtualHost, Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Deny);
             core.WebMessageReceived += OnWebMessage;
+#if DEBUG
+            // Diagnostics: report which element receives each press/click (composedPath()[0]
+            // reaches inside widget shadow roots). Debug builds only.
+            await core.AddScriptToExecuteOnDocumentCreatedAsync("""
+                for (const t of ['pointerdown', 'click']) {
+                  window.addEventListener(t, e => {
+                    const el = e.composedPath()[0];
+                    const name = el && el.tagName
+                      ? el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : '')
+                        + (el.textContent ? ' "' + el.textContent.trim().slice(0, 24) + '"' : '')
+                      : String(el);
+                    window.chrome.webview.postMessage({ type: 'debug-input', event: t, x: e.clientX, y: e.clientY, target: name });
+                  }, true);
+                }
+                """);
+#endif
             core.NavigationCompleted += (_, _) =>
             {
                 _pageLoaded = true;
@@ -460,6 +487,9 @@ internal sealed class WallpaperWindow : Form
 
         switch (type)
         {
+            case "debug-input":
+                Log.Info($"{_monitor.DeviceName}: page got {root.GetProperty("event")} at css ({root.GetProperty("x")},{root.GetProperty("y")}) on {root.GetProperty("target")}.");
+                break;
             case "ping":
                 _pingCount++;
                 Log.Info($"{_monitor.DeviceName}: ping #{_pingCount} from page.");
