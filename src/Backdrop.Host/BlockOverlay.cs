@@ -24,16 +24,19 @@ internal sealed class BlockOverlay : Form
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         TopMost = true;
-        BackColor = Color.FromArgb(24, 24, 28);
-        ForeColor = Color.White;
+        // Near-black like the dashboard; slight see-through so it reads as "over" the app.
+        BackColor = Color.FromArgb(10, 11, 12);
+        ForeColor = Theme.Ink;
         Opacity = 0.96;
         AutoScaleMode = AutoScaleMode.Dpi;
 
-        _title = new Label { AutoSize = true, Font = new Font("Segoe UI", 28f, FontStyle.Bold), Margin = new Padding(0, 0, 0, 8) };
-        _reason = new Label { AutoSize = true, Font = new Font("Segoe UI", 14f), ForeColor = Color.Gainsboro, Margin = new Padding(0, 0, 0, 24) };
+        var label = new Label { AutoSize = true, Text = "backdrop · limit reached", Font = Theme.Num(12f), ForeColor = Theme.Accent, Margin = new Padding(0, 0, 0, 10) };
+        _title = new Label { AutoSize = true, Font = Theme.Num(30f), Margin = new Padding(0, 0, 0, 10) };
+        _reason = new Label { AutoSize = true, Font = Theme.Ui(14f), ForeColor = Theme.Ink2, Margin = new Padding(0, 0, 0, 28) };
 
         var close = MakeButton("Close app");
         var minimize = MakeButton("Minimize app");
+        Theme.Primary(close);
         close.Click += (_, _) => Act(close: true);
         minimize.Click += (_, _) => Act(close: false);
 
@@ -41,14 +44,16 @@ internal sealed class BlockOverlay : Form
         buttons.Controls.AddRange([close, minimize]);
 
         var stack = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Anchor = AnchorStyles.None };
+        stack.Controls.Add(label);
         stack.Controls.Add(_title);
         stack.Controls.Add(_reason);
         stack.Controls.Add(buttons);
         stack.Controls.Add(new Label
         {
             AutoSize = true,
-            ForeColor = Color.Gray,
-            Margin = new Padding(0, 24, 0, 0),
+            ForeColor = Theme.Ink3,
+            Font = Theme.Ui(10.5f),
+            Margin = new Padding(0, 28, 0, 0),
             Text = "Need it anyway? Tray icon → Pause blocking (30-second countdown).",
         });
 
@@ -56,6 +61,7 @@ internal sealed class BlockOverlay : Form
         var center = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 1 };
         center.Controls.Add(stack);
         Controls.Add(center);
+        Theme.Apply(this);
     }
 
     /// <summary>The blocked app's window currently covered (null when hidden).</summary>
@@ -116,15 +122,12 @@ internal sealed class BlockOverlay : Form
         Log.Info($"Overlay: {(close ? "close" : "minimize")} requested (ok={ok}).");
     }
 
+    // Colours come from Theme.Apply; only size and spacing here.
     private static Button MakeButton(string text) => new()
     {
         Text = text,
         AutoSize = true,
-        Padding = new Padding(16, 8, 16, 8),
-        FlatStyle = FlatStyle.Flat,
-        BackColor = Color.FromArgb(50, 50, 58),
-        ForeColor = Color.White,
-        Font = new Font("Segoe UI", 12f),
+        Font = Theme.Ui(12f),
         Margin = new Padding(0, 0, 12, 0),
     };
 }

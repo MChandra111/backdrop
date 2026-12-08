@@ -31,3 +31,9 @@ host — the only way to get typed text, see kanban/; null when cancelled or emp
 
 Rules: plain JS, no build step; no network; keep idle CPU at zero (timers only while something
 changes, coarser when `ctx.powerSaver`). Keyboard input is not forwarded to the wallpaper — mouse only.
+
+Look: style with the design tokens from `src/Backdrop.Host/wwwroot/dashboard.css` (`var(--ink-1)`,
+`--accent`, `--break`, `--warn`, `--danger`, `--rail`, `--font-num`, `--radius`, …) — they inherit into
+the shadow root — instead of hard-coded colours or fonts. `widget-base.css` already gives `.root` the
+panel and corner mark, `.title` the label style, `button`/`button.primary`, and `.num` (mono, tabular).
+Text no smaller than 13px.

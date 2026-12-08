@@ -185,7 +185,7 @@ function applyLayout(msg) {
   state.cell = msg.grid?.cell ?? state.cell;
   state.gap = msg.grid?.gap ?? state.gap;
   document.body.style.setProperty("--pitch", `${pitch()}px`);
-  document.body.style.setProperty("--pad", `${PAD}px`);
+  document.body.style.setProperty("--pad-px", `${PAD}px`); // not --pad: that name is a design token
 
   const incoming = new Map(msg.widgets.map((w) => [w.instanceId, w]));
   for (const id of [...state.widgets.keys()]) {
@@ -274,17 +274,18 @@ document.getElementById("editBtn").addEventListener("click", () => {
 
 // ---------------------------------------------------------------- host messages
 
-document.getElementById("pingBtn").addEventListener("click", () => send({ type: "ping" }));
 
 webview?.addEventListener("message", (e) => {
   const msg = e.data;
   switch (msg?.type) {
     case "monitor":
-      document.getElementById("monitor").textContent = `Display ${msg.display} · ${Math.round(msg.scale * 100)}%`;
+      // Kept as a data attribute (visible in DevTools) now that the debug label is gone.
+      document.body.dataset.monitor = `Display ${msg.display} · ${Math.round(msg.scale * 100)}%`;
       break;
     case "power":
       if (state.powerSaver !== !!msg.saver) {
         state.powerSaver = !!msg.saver;
+        document.body.classList.toggle("saver", state.powerSaver);
         for (const w of state.widgets.values()) {
           for (const fn of w.powerListeners) {
             try { fn(state.powerSaver); } catch (err) { console.error(err); }
@@ -293,7 +294,7 @@ webview?.addEventListener("message", (e) => {
       }
       break;
     case "pong":
-      document.getElementById("reply").textContent = `Host replied #${msg.count} (Display ${msg.display})`;
+      console.log(`Host replied #${msg.count} (Display ${msg.display})`);
       break;
     case "layout":
       applyLayout(msg);

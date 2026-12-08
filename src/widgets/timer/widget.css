@@ -1,27 +1,26 @@
-.root { display: flex; align-items: center; gap: 14px; }
+/* Focus = the signal orange, breaks = the cool secondary. */
+.root { display: flex; align-items: center; gap: 16px; --phase: var(--accent); }
+.root.break { --phase: var(--break); }
 
 /* Ring + disc on the left; digits inside. Sized from the widget height so it fits 2 rows. */
 .dial { position: relative; height: 100%; aspect-ratio: 1; max-height: 160px; flex: none; }
 .dial svg { width: 100%; height: 100%; display: block; }
-.track { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 7; }
-.ring { fill: none; stroke: rgba(120, 170, 255, 0.9); stroke-width: 7; stroke-linecap: round;
+.track { fill: none; stroke: var(--rail); stroke-width: 6; }
+.ring { fill: none; stroke: var(--phase); stroke-width: 6; stroke-linecap: butt;
         transition: stroke-dashoffset 0.25s linear; }
-.disc { fill: rgba(120, 170, 255, 0.16); transform-box: fill-box; transform-origin: center;
+.disc { fill: color-mix(in srgb, var(--phase) 14%, transparent); transform-box: fill-box; transform-origin: center;
         transition: transform 0.25s linear; }
-.root.break .ring { stroke: rgba(140, 220, 160, 0.9); }
-.root.break .disc { fill: rgba(140, 220, 160, 0.16); }
+.root.idle .ring { stroke: color-mix(in srgb, var(--phase) 45%, transparent); }
 
 .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.display { font-size: 26px; font-weight: 300; line-height: 1.1; }
-.caption { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.55; }
+.display { font: 500 24px var(--font-num); line-height: 1.1; color: var(--ink-1); }
+.caption { font: 500 13px var(--font-num); text-transform: lowercase; color: var(--ink-2); }
 
-.root.idle .ring { stroke: rgba(120, 170, 255, 0.5); }
-
-.side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
 .side .title { margin-bottom: 0; }
-.dots { display: flex; gap: 6px; }
-.dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, 0.35); box-sizing: border-box; }
-.dot.done { background: rgba(255, 120, 100, 0.9); border-color: transparent; }
-.dot.current { border-color: rgba(255, 120, 100, 0.9); }
-.today { font-size: 13px; opacity: 0.7; }
+.dots { display: flex; gap: 7px; }
+.dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--ink-3); box-sizing: border-box; }
+.dot.done { background: var(--accent); border-color: transparent; }
+.dot.current { border-color: var(--accent); }
+.today { font-size: 13px; color: var(--ink-2); }
 .row { display: flex; gap: 6px; flex-wrap: wrap; }

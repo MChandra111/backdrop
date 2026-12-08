@@ -62,3 +62,10 @@ One line each: date — decision — why.
 - 2026-12-08 — Kanban board (WIP limit on Doing, default 2) instead of an Eisenhower matrix — owner choice; drag plus hover ◀ ▶ buttons since only mouse input reaches the wallpaper.
 - 2026-12-08 — Timer became a classic auto-advancing Pomodoro (stopwatch dropped, stops after the long break by default) — owner choice; supersedes "Timer never forces breaks".
 - 2026-12-08 — Pomodoro state is an anchor (phase index + start time) and the current phase is derived from it, so a suspended page catches up; upcoming phase ends go to the host as an alarm chain (≤ 32 one-shot timers per widget instance, each call replaces the list) — page timers stop while suspended.
+- 2026-12-08 — Phase 7 look is "Instrument" (owner picked it from three live mockups: Glass, Graphite, Instrument): near-black dot grid, hairline panels, orange corner mark, mono numerals, one orange signal colour, no blur (cheapest to draw).
+- 2026-12-08 — Design tokens are CSS custom properties on :root in dashboard.css; they inherit into each widget's shadow root, so widgets use var(--…) and never hard-code colours or fonts.
+- 2026-12-08 — Fonts (JetBrains Mono, IBM Plex Sans; OFL) are bundled latin woff2 files in wwwroot/fonts — no network at runtime; WinForms uses Segoe UI + Consolas instead (GDI can't use woff2).
+- 2026-12-08 — WinForms theming lives in Theme.cs (palette mirrors the CSS tokens, applied by walking the control tree); dark title bar via DwmSetWindowAttribute(20), dark scrollbars via SetWindowTheme("DarkMode_Explorer").
+- 2026-12-08 — Settings uses a side nav of toggle buttons instead of a TabControl, whose tab strip can't be drawn dark on Windows 10; DateTimePickers stay light (accepted).
+- 2026-12-08 — Debug toolbar (Ping host, reply, monitor label) removed from the wallpaper; the monitor description is kept as body[data-monitor] for DevTools.
+- 2026-12-08 — Host→page posts swallow the exception from a WebView2 orphaned by an Explorer restart (it crashed the app); the TaskbarCreated rebuild sends fresh state.

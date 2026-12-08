@@ -72,3 +72,7 @@ BringWindowToTop
 SetForegroundWindow
 // Widget prompt: last-resort foreground acquisition (PromptForm.cs)
 keybd_event
+// Phase 7: dark title bar + dark scrollbars for the themed WinForms windows (Theme.cs)
+DwmSetWindowAttribute
+DWMWINDOWATTRIBUTE
+SetWindowTheme
