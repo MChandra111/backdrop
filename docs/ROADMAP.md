@@ -34,9 +34,11 @@ One phase per session. `/next-phase` picks the first phase with unchecked items.
 - [x] Tracker widget (habit checkboxes / counters)
 
 ## Phase 3b — Composition hosting (fix)
-- [ ] Host WebView2 via CoreWebView2CompositionController + DirectComposition visual tree
-- [ ] Forward input with SendMouseInput (no cursor/hover flicker); deliberate CursorChanged handling
-- [ ] DPI, multi-monitor, Explorer restart, fullscreen pause, battery saver, edit-layout drag still work
+- [x] Host WebView2 via CoreWebView2CompositionController + DirectComposition visual tree
+- [x] Forward input with SendMouseInput (no cursor/hover flicker); deliberate CursorChanged handling
+- [x] DPI, multi-monitor, Explorer restart, fullscreen pause, battery saver, edit-layout drag still work
+- [x] Found while verifying: WebView2's helper window made click-through; desktop activation also
+      detected via icon-view focus (Win+D could leave the mouse hook off)
 
 ## Phase 5 — Usage monitor
 - [ ] Foreground tracking via SetWinEventHook(EVENT_SYSTEM_FOREGROUND) → SQLite

@@ -38,3 +38,8 @@ One line each: date — decision — why.
 - 2026-12-07 — Settings dialog returns a SettingsResult merged into the live config — positions dragged while the dialog is open aren't overwritten.
 - 2026-12-07 — Countdown alarms run on the host (one-shot WinForms timer → tray balloon) — page timers stop while the WebView is suspended under a fullscreen app.
 - 2026-12-07 — Edit-layout overlay covers widgets while editing; drops that overlap or leave the grid revert — keyboard isn't forwarded, so all widget interaction is mouse-only.
+- 2026-12-07 — WebView2 visual hosting (CoreWebView2CompositionController + DirectComposition device/target/visual via CsWin32), input via SendMouseInput — supersedes PostMessage to Chrome_RenderWidgetHostHWND: Chromium's own TrackMouseEvent/SetCursor fought Explorer's list view (hover + cursor flicker). DComp over Windows.UI.Composition: no DispatcherQueue/CsWinRT interop.
+- 2026-12-07 — Don't apply the page cursor (CursorChanged ignored) — Explorer's list view resets the cursor on every WM_SETCURSOR, so SetCursor would flicker; CSS :hover is the affordance.
+- 2026-12-07 — Always send a Move before a forwarded press — after Win+D the page's first event can be a press at a point it never saw.
+- 2026-12-07 — WS_EX_TRANSPARENT on WebView2's invisible helper popup (NOACTIVATE|LAYERED|NOREDIRECTIONBITMAP), re-applied via EVENT_OBJECT_SHOW scoped to the browser process — it sits above the desktop and swallowed real clicks; we never want native input there.
+- 2026-12-07 — Desktop activation also detected via EVENT_OBJECT_FOCUS on Explorer's desktop thread — Win+D doesn't reliably deliver a usable EVENT_SYSTEM_FOREGROUND for the desktop.

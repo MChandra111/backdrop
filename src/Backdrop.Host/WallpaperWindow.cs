@@ -211,10 +211,6 @@ internal sealed class WallpaperWindow : Form
             _controller.SendMouseInput(kind, keys, unchecked((uint)wheelDelta), pt[0]);
             _lastMovePoint = pt[0];
             _mouseInside = true;
-            if (kind == CoreWebView2MouseEventKind.LeftButtonDown)
-            {
-                Log.Info($"{_monitor.DeviceName}: click forwarded at client ({pt[0].X},{pt[0].Y}).");
-            }
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -362,22 +358,6 @@ internal sealed class WallpaperWindow : Form
             core.SetVirtualHostNameToFolderMapping(
                 VirtualHost, Path.Combine(AppContext.BaseDirectory, "wwwroot"), CoreWebView2HostResourceAccessKind.Deny);
             core.WebMessageReceived += OnWebMessage;
-#if DEBUG
-            // Diagnostics: report which element receives each press/click (composedPath()[0]
-            // reaches inside widget shadow roots). Debug builds only.
-            await core.AddScriptToExecuteOnDocumentCreatedAsync("""
-                for (const t of ['pointerdown', 'click']) {
-                  window.addEventListener(t, e => {
-                    const el = e.composedPath()[0];
-                    const name = el && el.tagName
-                      ? el.tagName.toLowerCase() + (el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : '')
-                        + (el.textContent ? ' "' + el.textContent.trim().slice(0, 24) + '"' : '')
-                      : String(el);
-                    window.chrome.webview.postMessage({ type: 'debug-input', event: t, x: e.clientX, y: e.clientY, target: name });
-                  }, true);
-                }
-                """);
-#endif
             core.NavigationCompleted += (_, _) =>
             {
                 _pageLoaded = true;
@@ -487,9 +467,6 @@ internal sealed class WallpaperWindow : Form
 
         switch (type)
         {
-            case "debug-input":
-                Log.Info($"{_monitor.DeviceName}: page got {root.GetProperty("event")} at css ({root.GetProperty("x")},{root.GetProperty("y")}) on {root.GetProperty("target")}.");
-                break;
             case "ping":
                 _pingCount++;
                 Log.Info($"{_monitor.DeviceName}: ping #{_pingCount} from page.");

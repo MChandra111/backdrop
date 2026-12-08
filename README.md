@@ -24,7 +24,8 @@ gets out of the way — pausing itself when a fullscreen app or game covers it.
   monitor, edit widget settings generated from each widget's schema.
 - **Tray-only app** — no taskbar button, no Alt-Tab entry, single instance.
 - **Clickable wallpaper** — mouse input on the empty desktop is forwarded to the page (only
-  while the desktop is focused, never through other windows; right-click stays Explorer's menu).
+  while the desktop is focused, never through other windows; right-click stays Explorer's menu),
+  with stable hover states — no cursor or hover flicker.
 - **Smart pausing** — a fullscreen app pauses only the monitor it covers (rendering stopped,
   page suspended); battery saver throttles widgets.
 - **Widget system** — widgets are small ES modules with a JSON manifest, isolated in shadow
@@ -47,8 +48,10 @@ Windows draws the desktop as a stack of Explorer windows: the wallpaper at the b
 layer (`SHELLDLL_DefView`) on top. Sending an undocumented-but-stable message (`0x052C`) to
 `Progman` makes Explorer split these into separate windows, and Backdrop parents its own window
 *between* them. Because the icon layer then covers Backdrop, mouse input is picked up with a
-low-level mouse hook (installed only while the desktop is focused) and re-posted to the browser
-view under the cursor.
+low-level mouse hook (installed only while the desktop is focused) and handed to the browser view
+under the cursor. The browser view runs in WebView2's *visual hosting* mode: it renders into a
+DirectComposition visual on Backdrop's window and receives input only through `SendMouseInput`,
+so hover state and the cursor never fight with Explorer's icon layer.
 
 ```mermaid
 flowchart LR
@@ -63,7 +66,7 @@ flowchart LR
         Input["DesktopInput<br/>low-level mouse hook"]
         Cfg["Config + widget catalog<br/>config.json · manifests"]
         Settings["Settings window"]
-        WW["WallpaperWindow<br/>(one per monitor)"]
+        WW["WallpaperWindow<br/>(one per monitor)<br/>DirectComposition visual"]
     end
 
     subgraph Page["WebView2 page (per monitor)"]
@@ -77,7 +80,7 @@ flowchart LR
     Ctx --> WW
     WW -- "SetParent" --> Worker
     Icons -. "clicks land here" .-> Input
-    Input -- "forwarded mouse msgs" --> WW
+    Input -- "SendMouseInput" --> WW
     WW -- "layout · power · monitor" --> Dash
     Dash -- "layout-save · alarm · ping" --> WW
     Dash --> Widgets
@@ -124,7 +127,9 @@ default size, settings schema) and an ES module exporting `mount(root, ctx)`. Se
 src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, settings
   DesktopAttacher.cs      finds where to parent the wallpaper (structural detection)
   WallpaperWindow.cs      one WebView2 per monitor, DPI, pause, page messaging
-  DesktopInput.cs         low-level mouse hook → forwarded input
+  CompositionHost.cs      DirectComposition device/target/visual for WebView2 visual hosting
+  WebViewHelperWindows.cs keeps WebView2's invisible helper window click-through
+  DesktopInput.cs         low-level mouse hook → SendMouseInput
   ForegroundWatcher.cs    desktop focus + fullscreen detection (WinEvent hooks)
   Widgets.cs              manifest loader, layout model
   wwwroot/                dashboard page (grid, edit mode)
@@ -141,7 +146,7 @@ docs/                     roadmap, decisions log, progress notes
 | 2 | Multi-monitor, DPI, hot-plug, Settings window | ✅ Done |
 | 3 | Interactivity: mouse forwarding, page↔host messaging, fullscreen/battery pause | ✅ Done |
 | 4 | Widget system: manifests, grid layout, clock/timer/tracker | ✅ Done |
-| 3b | Composition hosting: flicker-free cursor/hover on the wallpaper | 🚧 In progress |
+| 3b | Composition hosting: flicker-free cursor/hover on the wallpaper | ✅ Done |
 | 5 | Usage monitor + per-app limits and enforcement | Planned |
 | 6 | Website limits via browser extension | Planned |
 | 7 | Reminders, calendar widget | Planned |
@@ -157,7 +162,7 @@ Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 | Language / runtime | C# 12, .NET 8 (`net8.0-windows10.0.19041.0`) |
 | Desktop host | Windows Forms (tray, settings, window hosting) |
 | Win32 interop | [CsWin32](https://github.com/microsoft/CsWin32) source-generated P/Invoke — `SetParent`, WinEvent and low-level mouse hooks, `EnumDisplayMonitors`, power notifications |
-| Rendering | Microsoft Edge [WebView2](https://learn.microsoft.com/microsoft-edge/webview2/) (raw `CoreWebView2Controller`, per-monitor DPI) |
+| Rendering | Microsoft Edge [WebView2](https://learn.microsoft.com/microsoft-edge/webview2/) in visual hosting mode (`CoreWebView2CompositionController` + DirectComposition, per-monitor DPI) |
 | Widgets | HTML, CSS, vanilla JavaScript ES modules, Shadow DOM, CSS container queries |
 | Host ↔ page | WebView2 web messaging (`PostWebMessageAsJson` / `chrome.webview.postMessage`) |
 | Storage | JSON config (`System.Text.Json`), WebView2 `localStorage` for widget state; SQLite planned for usage history |
