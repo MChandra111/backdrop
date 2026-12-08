@@ -1,0 +1,82 @@
+namespace Backdrop.Host;
+
+/// <summary>
+/// Deliberate friction before turning blocking off: the Pause button only unlocks after a visible
+/// 30-second countdown, so pausing is a decision rather than a reflex. Normal (taskbar) window like
+/// Settings, because the user is actively working with it.
+/// </summary>
+internal sealed class PauseBlockingForm : Form
+{
+    private const int CountdownSeconds = 30;
+
+    private readonly System.Windows.Forms.Timer _tick = new() { Interval = 1000 };
+    private readonly Button _pause;
+    private readonly Label _status;
+    private int _left = CountdownSeconds;
+
+    public PauseBlockingForm()
+    {
+        Text = "Pause blocking";
+        StartPosition = FormStartPosition.CenterScreen;
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        MinimizeBox = false;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoSize = true;
+        AutoSizeMode = AutoSizeMode.GrowAndShrink;
+        Padding = new Padding(16);
+
+        _status = new Label { AutoSize = true, Font = new Font(Font.FontFamily, 11f), Margin = new Padding(3, 3, 3, 12) };
+        _pause = new Button { AutoSize = true, Enabled = false, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
+        CancelButton = cancel;
+
+        var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Dock = DockStyle.Fill };
+        buttons.Controls.AddRange([cancel, _pause]);
+
+        var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
+        layout.Controls.Add(new Label
+        {
+            AutoSize = true,
+            MaximumSize = new Size(380, 0),
+            Text = "Pausing turns off all app blocking for 1 hour (or until you choose Resume blocking " +
+                   "in the tray). Usage is still recorded.",
+        });
+        layout.Controls.Add(_status);
+        layout.Controls.Add(buttons);
+        Controls.Add(layout);
+
+        // A UI timer only while this dialog is open — not a background poll.
+        _tick.Tick += (_, _) => Count();
+        UpdateText();
+        _tick.Start();
+    }
+
+    private void Count()
+    {
+        _left--;
+        if (_left <= 0)
+        {
+            _tick.Stop();
+            _pause.Enabled = true;
+        }
+
+        UpdateText();
+    }
+
+    private void UpdateText()
+    {
+        _status.Text = _left > 0 ? $"Still want to pause? You can confirm in {_left} s." : "You can pause now.";
+        _pause.Text = _left > 0 ? $"Pause ({_left})" : "Pause for 1 hour";
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _tick.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+}

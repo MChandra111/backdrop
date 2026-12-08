@@ -15,7 +15,7 @@ const state = {
   gap: 12,
   powerSaver: false,
   editing: false,
-  /** @type {Map<string, {spec: any, el: HTMLElement, instance: any, settingsJson: string, powerListeners: Set<Function>}>} */
+  /** @type {Map<string, {spec: any, el: HTMLElement, instance: any, settingsJson: string, powerListeners: Set<Function>, usageListeners: Set<Function>}>} */
   widgets: new Map(),
 };
 
@@ -79,6 +79,11 @@ function makeContext(spec, entry) {
     get powerSaver() { return state.powerSaver; },
     /** Called with true/false when battery saver changes. */
     onPowerChange(fn) { entry.powerListeners.add(fn); },
+    /** Called with {totalSeconds, paused, apps:[{exe,name,seconds,limitSeconds,blocked}]} whenever
+     *  the host sends today's usage (each time the desktop comes to the front, and on request). */
+    onUsage(fn) { entry.usageListeners.add(fn); },
+    /** Ask the host for today's usage now (e.g. right after mount). */
+    requestUsage() { send({ type: "usage-request" }); },
     // Per-instance persistent state. localStorage lives in WebView2's user-data folder
     // (%LOCALAPPDATA%\Backdrop\WebView2) and is shared by all monitors (same origin).
     storage: {
@@ -120,7 +125,7 @@ async function mountWidget(spec) {
   el.append(content, overlay);
   gridEl.append(el);
 
-  const entry = { spec, el, instance: null, settingsJson: JSON.stringify(spec.settings), powerListeners: new Set() };
+  const entry = { spec, el, instance: null, settingsJson: JSON.stringify(spec.settings), powerListeners: new Set(), usageListeners: new Set() };
   state.widgets.set(spec.instanceId, entry);
   place(el, spec);
 
@@ -260,6 +265,13 @@ webview?.addEventListener("message", (e) => {
       break;
     case "layout":
       applyLayout(msg);
+      break;
+    case "usage":
+      for (const w of state.widgets.values()) {
+        for (const fn of w.usageListeners) {
+          try { fn(msg); } catch (err) { console.error(err); }
+        }
+      }
       break;
   }
 });
