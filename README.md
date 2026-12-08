@@ -1,0 +1,165 @@
+# Backdrop
+
+**An interactive desktop wallpaper for Windows that doubles as a personal dashboard — and, soon, an app & website usage limiter.**
+
+Backdrop replaces your static wallpaper with a live web page that renders *behind your desktop
+icons*: a clock, timers, a habit tracker, and (in later phases) your screen time and upcoming
+events. You can click it like a normal page, it stays out of Alt-Tab and the taskbar, and it
+gets out of the way — pausing itself when a fullscreen app or game covers it.
+
+> **Status:** proof of concept, built in phases (see [Roadmap](#roadmap)). Correctness,
+> architecture and low resource use come first; visual polish comes later.
+
+---
+
+## Features
+
+### Working now
+- **Live wallpaper behind the icons** — a WebView2 page re-parented into Explorer's desktop
+  window hierarchy, so it draws above the wallpaper and below the icons.
+- **Multi-monitor** — one wallpaper per selected monitor, correct placement with negative
+  virtual-screen coordinates, per-monitor DPI, hot-plug and resolution/scale changes.
+- **Survives Explorer restarts** — detects the `TaskbarCreated` broadcast and re-attaches.
+- **Settings window** (tray icon or `Ctrl+Alt+B`) — choose monitors, enable widgets per
+  monitor, edit widget settings generated from each widget's schema.
+- **Tray-only app** — no taskbar button, no Alt-Tab entry, single instance.
+
+### Built, being verified
+- **Clickable wallpaper** — mouse input on the empty desktop is forwarded to the page (only
+  while the desktop is focused, never through other windows; right-click stays Explorer's menu).
+- **Smart pausing** — a fullscreen app pauses only the monitor it covers (rendering stopped,
+  page suspended); battery saver throttles widgets.
+- **Widget system** — widgets are small ES modules with a JSON manifest, isolated in shadow
+  DOM, laid out on a per-monitor grid you can drag and resize in *Edit layout* mode.
+- **Widgets:** clock · timer (countdown + stopwatch, with tray notifications that still fire
+  under a fullscreen game) · habit tracker (daily checkboxes and counters).
+
+### Planned
+- **Usage monitor** — per-app foreground time recorded to SQLite.
+- **Limits** — daily limits, schedules and blocks per app, with escalating enforcement
+  (notify → minimise → close) and a hard-coded allowlist that never touches system processes.
+- **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app.
+- **Reminders and a read-only calendar widget.**
+
+---
+
+## How it works
+
+Windows draws the desktop as a stack of Explorer windows: the wallpaper at the bottom, the icon
+layer (`SHELLDLL_DefView`) on top. Sending an undocumented-but-stable message (`0x052C`) to
+`Progman` makes Explorer split these into separate windows, and Backdrop parents its own window
+*between* them. Because the icon layer then covers Backdrop, mouse input is picked up with a
+low-level mouse hook (installed only while the desktop is focused) and re-posted to the browser
+view under the cursor.
+
+```mermaid
+flowchart LR
+    subgraph Explorer["Windows Explorer (desktop)"]
+        Icons["Icon layer<br/>SHELLDLL_DefView"]
+        Worker["WorkerW<br/>(wallpaper layer)"]
+    end
+
+    subgraph Host["Backdrop.Host (.NET 8 WinForms, tray app)"]
+        Ctx["BackdropContext<br/>lifetime · tray · reconcile"]
+        Watch["Watchers<br/>display · Explorer restart ·<br/>foreground/fullscreen · power"]
+        Input["DesktopInput<br/>low-level mouse hook"]
+        Cfg["Config + widget catalog<br/>config.json · manifests"]
+        Settings["Settings window"]
+        WW["WallpaperWindow<br/>(one per monitor)"]
+    end
+
+    subgraph Page["WebView2 page (per monitor)"]
+        Dash["dashboard.js<br/>grid · edit layout"]
+        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · timer · tracker"]
+    end
+
+    Watch -- events --> Ctx
+    Cfg <--> Ctx
+    Settings --> Ctx
+    Ctx --> WW
+    WW -- "SetParent" --> Worker
+    Icons -. "clicks land here" .-> Input
+    Input -- "forwarded mouse msgs" --> WW
+    WW -- "layout · power · monitor" --> Dash
+    Dash -- "layout-save · alarm · ping" --> WW
+    Dash --> Widgets
+```
+
+**Design principles**
+- **Event-driven, no polling** — window messages, WinEvent hooks and one-shot timers only;
+  target idle CPU < 1%.
+- **One shared browser environment** — every monitor adds only a renderer process.
+- **Local-only** — content is served from disk via a virtual host (`https://backdrop.invalid/`);
+  no telemetry, no network calls unless a feature needs them.
+- **No admin rights** required.
+
+Architectural decisions and their reasons are logged in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+---
+
+## Getting started
+
+**Requirements:** Windows 10 22H2 (primary target; Windows 11 24H2+ has a separate, untested
+code path), [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), and the WebView2
+Evergreen runtime (preinstalled on most systems; Backdrop offers to install it if missing).
+
+```powershell
+git clone https://github.com/MChandra111/backdrop.git
+cd backdrop
+dotnet run --project src/Backdrop.Host
+```
+
+Backdrop appears in the system tray. Right-click it for **Settings** and **Quit** (quitting
+restores your normal wallpaper). Config lives in `%APPDATA%\Backdrop\config.json`, the log in
+`%LOCALAPPDATA%\Backdrop\backdrop.log`.
+
+### Writing a widget
+Each widget is a folder in [`src/widgets/`](src/widgets/) with a `manifest.json` (id, name,
+default size, settings schema) and an ES module exporting `mount(root, ctx)`. See the
+[widget guide](src/widgets/README.md).
+
+---
+
+## Project structure
+
+```
+src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, settings
+  DesktopAttacher.cs      finds where to parent the wallpaper (structural detection)
+  WallpaperWindow.cs      one WebView2 per monitor, DPI, pause, page messaging
+  DesktopInput.cs         low-level mouse hook → forwarded input
+  ForegroundWatcher.cs    desktop focus + fullscreen detection (WinEvent hooks)
+  Widgets.cs              manifest loader, layout model
+  wwwroot/                dashboard page (grid, edit mode)
+src/widgets/              clock, timer, tracker
+docs/                     roadmap, decisions log, progress notes
+```
+
+## Roadmap
+
+| Phase | Scope | Status |
+|---|---|---|
+| 0 | Scaffold, docs, build | ✅ Done |
+| 1 | Wallpaper core: WebView2 behind the icons, tray, Explorer-restart recovery | ✅ Done |
+| 2 | Multi-monitor, DPI, hot-plug, Settings window | ✅ Done |
+| 3 | Interactivity: mouse forwarding, page↔host messaging, fullscreen/battery pause | 🧪 Built, verifying |
+| 4 | Widget system: manifests, grid layout, clock/timer/tracker | 🧪 Built, verifying |
+| 5 | Usage monitor + per-app limits and enforcement | Planned |
+| 6 | Website limits via browser extension | Planned |
+| 7 | Reminders, calendar widget | Planned |
+
+Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
+---
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Language / runtime | C# 12, .NET 8 (`net8.0-windows10.0.19041.0`) |
+| Desktop host | Windows Forms (tray, settings, window hosting) |
+| Win32 interop | [CsWin32](https://github.com/microsoft/CsWin32) source-generated P/Invoke — `SetParent`, WinEvent and low-level mouse hooks, `EnumDisplayMonitors`, power notifications |
+| Rendering | Microsoft Edge [WebView2](https://learn.microsoft.com/microsoft-edge/webview2/) (raw `CoreWebView2Controller`, per-monitor DPI) |
+| Widgets | HTML, CSS, vanilla JavaScript ES modules, Shadow DOM, CSS container queries |
+| Host ↔ page | WebView2 web messaging (`PostWebMessageAsJson` / `chrome.webview.postMessage`) |
+| Storage | JSON config (`System.Text.Json`), WebView2 `localStorage` for widget state; SQLite planned for usage history |
+| Platform | Windows 10 22H2 primary; Windows 11 24H2+ code path implemented, untested |

@@ -20,6 +20,8 @@ Start the next phase of the Backdrop project. Follow these steps exactly and kee
    - Append one-line entries to `docs/DECISIONS.md` for any architectural decisions.
    - Update `CLAUDE.md` only if conventions/gotchas changed; keep it under ~150 lines.
    - `git commit` with a clear "Phase N: ..." message.
+   - Push the phase branch and open/update its PR; merge it once I have confirmed the
+     milestones (see "GitHub" in CLAUDE.md). Update README.md (status, roadmap, diagram).
    - Stop. Do not start the next phase.
 
 $ARGUMENTS

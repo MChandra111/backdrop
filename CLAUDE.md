@@ -45,6 +45,15 @@ If a build fails: read only the error lines (`dotnet build 2>&1 | Select-String 
 - End of phase: overwrite PROGRESS.md "Current state", tick ROADMAP.md, append
   DECISIONS.md, keep this file < ~150 lines, then `git commit` with a clear message.
 
+## GitHub (public: github.com/MChandra111/backdrop — portfolio, keep history clean)
+- Every phase on its own branch `phase-N-<slug>`; commit in small, well-described steps and
+  push as you go. Open a PR (summary, what changed, how verified) when the phase is built.
+- Merge the PR (merge commit, not squash) once the owner has confirmed the milestones;
+  then pull main and delete the branch. Small doc/fix-ups between phases: commit to main + push.
+- Keep README.md current: feature status, roadmap table and the mermaid architecture diagram
+  change whenever a phase lands.
+- Never commit personal data, local paths, secrets, or anything under bin/ obj/.
+
 ## Code conventions
 - File-scoped namespaces, nullable enabled, `_camelCase` private fields.
 - Every non-obvious Win32 call gets a 1–2 line comment saying *why*.
