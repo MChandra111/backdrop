@@ -1,0 +1,9 @@
+{
+  "id": "focus",
+  "name": "Focus",
+  "entry": "widget.js",
+  "style": "widget.css",
+  "defaultSize": { "w": 4, "h": 4 },
+  "defaultEnabled": true,
+  "settings": []
+}
