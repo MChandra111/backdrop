@@ -40,10 +40,13 @@ CallNextHookEx
 GetModuleHandle
 MSLLHOOKSTRUCT
 WindowFromPoint
-EnumChildWindows
 GetClassName
-PostMessage
 ScreenToClient
+// Phase 3b: WebView2 visual hosting (CompositionHost.cs)
+DCompositionCreateDevice2
+IDCompositionDevice
+IDCompositionTarget
+IDCompositionVisual
 // Phase 3: foreground / fullscreen detection (ForegroundWatcher.cs)
 GetForegroundWindow
 GetWindowRect

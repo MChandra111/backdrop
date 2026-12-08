@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using Microsoft.Web.WebView2.Core;
 using Windows.Win32;
@@ -20,13 +21,18 @@ internal sealed class WallpaperWindow : Form
     private readonly DesktopTarget _target;
     private readonly Task<CoreWebView2Environment> _environment;
     private MonitorInfo _monitor;
-    private CoreWebView2Controller? _controller;
+    // Composition ("visual hosting") controller: the WebView draws into _composition's visual and
+    // gets input only through SendMouseInput. It derives from CoreWebView2Controller, so bounds,
+    // scale, visibility and suspend work exactly as with a normal controller.
+    private CoreWebView2CompositionController? _controller;
+    private CompositionHost? _composition;
+    private WebViewHelperWindows? _helperWindows;
     private bool _pageLoaded;
     private bool _paused;
     private bool _powerSaver;
     private int _pingCount;
-    private HWND _renderWidget;
     private bool _mouseInside;
+    private Point _lastMovePoint = new(int.MinValue, int.MinValue);
     private object? _layout;
 
     public WallpaperWindow(DesktopTarget target, MonitorInfo monitor, Task<CoreWebView2Environment> environment)
@@ -87,6 +93,9 @@ internal sealed class WallpaperWindow : Form
             {
                 // 24H2+: Progman has WS_EX_NOREDIRECTIONBITMAP (it composes via DirectComposition),
                 // and a non-layered child of it is never drawn. Layered + alpha 255 = fully opaque.
+                // UNTESTED with composition hosting: DComp targets do accept layered windows, but
+                // if Win11 shows a black wallpaper, dropping WS_EX_LAYERED here (our content now
+                // comes from a DComp visual, not the redirection bitmap) is the first thing to try.
                 cp.ExStyle |= (int)WINDOW_EX_STYLE.WS_EX_LAYERED;
             }
 
@@ -133,6 +142,10 @@ internal sealed class WallpaperWindow : Form
             _controller.RasterizationScale = monitor.Scale;
         }
 
+        // Visual hosting can't see our window move by itself; tell it so popups and its idea of
+        // screen position stay correct.
+        _controller?.NotifyParentWindowPositionChanged();
+
         PostMonitorInfoToPage();
     }
 
@@ -165,51 +178,64 @@ internal sealed class WallpaperWindow : Form
     }
 
     /// <summary>
-    /// Re-posts a mouse event that the icon list view received to the WebView2's input window.
-    /// <paramref name="screen"/> is in physical screen pixels.
+    /// Hands a mouse event that Explorer's icon list view received to the WebView.
+    /// <paramref name="screen"/> is in physical screen pixels; <paramref name="wheelDelta"/> is the
+    /// signed wheel delta (multiples of 120) for Wheel events, else 0.
     /// </summary>
-    public void ForwardMouse(uint msg, Point screen, bool leftDown)
+    public void ForwardMouse(CoreWebView2MouseEventKind kind, Point screen, bool leftDown, int wheelDelta = 0)
     {
         if (_paused || _controller is null || IsDisposed)
         {
             return;
         }
 
-        HWND widget = RenderWidget();
-        if (widget.IsNull)
-        {
-            return;
-        }
-
-        // Client coordinates of Chromium's input window (it sits at our 0,0, but ScreenToClient
-        // doesn't rely on that).
+        // SendMouseInput wants WebView client coordinates. The WebView fills our client area
+        // (Bounds = 0,0,w,h in raw pixels), so our own client coordinates are exactly that.
         Span<Point> pt = [screen];
-        PInvoke.ScreenToClient(widget, ref pt[0]);
+        PInvoke.ScreenToClient((HWND)Handle, ref pt[0]);
 
-        const nuint MK_LBUTTON = 0x0001;
-        nuint keys = leftDown ? MK_LBUTTON : 0;
-        nint lParam = (nint)((pt[0].Y & 0xFFFF) << 16 | (pt[0].X & 0xFFFF)); // MAKELPARAM(x, y)
+        // virtualKeys mirrors the MK_* flags of a real WM_MOUSEMOVE: "left button held" is what
+        // makes a move a drag (Edit layout move/resize).
+        var keys = leftDown ? CoreWebView2MouseEventVirtualKeys.LeftButton : CoreWebView2MouseEventVirtualKeys.None;
+        try
+        {
+            // A press must never be the first thing the page hears about the pointer: the hook is
+            // off while other apps are focused (and we send Leave then), so right after Win+D the
+            // first event can be a button-down at a spot the page never saw a move to. Send the
+            // move first so Chromium has a hover target before the press.
+            if (kind != CoreWebView2MouseEventKind.Move && (!_mouseInside || pt[0] != _lastMovePoint))
+            {
+                _controller.SendMouseInput(CoreWebView2MouseEventKind.Move, keys, 0, pt[0]);
+            }
 
-        // PostMessage (not Send): the render widget belongs to WebView2's browser process; posting
-        // never blocks our hook callback. Chromium handles these like real mouse input.
-        PInvoke.PostMessage(widget, msg, new WPARAM(keys), new LPARAM(lParam));
-        _mouseInside = true;
+            _controller.SendMouseInput(kind, keys, unchecked((uint)wheelDelta), pt[0]);
+            _lastMovePoint = pt[0];
+            _mouseInside = true;
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            // Expected only while Explorer restarts (controller closed underneath us); anything
+            // else is a real bug, so log it. Never let it escape: we're inside the mouse hook.
+            Log.Error($"{_monitor.DeviceName}: SendMouseInput({kind}) failed", ex);
+        }
     }
 
     /// <summary>The cursor left the desktop (onto a window/taskbar): clear hover state in the page.</summary>
     public void ForwardMouseLeave()
     {
-        if (!_mouseInside || IsDisposed)
+        if (!_mouseInside || _controller is null || IsDisposed)
         {
             return;
         }
 
         _mouseInside = false;
-        HWND widget = RenderWidget();
-        if (!widget.IsNull)
+        try
         {
-            const uint WM_MOUSELEAVE = 0x02A3;
-            PInvoke.PostMessage(widget, WM_MOUSELEAVE, default, default);
+            // Explicit leave: in visual hosting nothing else ever tells the page the mouse is gone.
+            _controller.SendMouseInput(CoreWebView2MouseEventKind.Leave, CoreWebView2MouseEventVirtualKeys.None, 0, Point.Empty);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidOperationException or ObjectDisposedException)
+        {
         }
     }
 
@@ -225,12 +251,31 @@ internal sealed class WallpaperWindow : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && _controller is not null)
+        if (disposing)
         {
-            // Closes the WebView (its renderer process exits); the shared environment stays alive.
+            // Teardown order matters for visual hosting: detach the WebView from our visual, close
+            // it (its renderer process exits; the shared environment stays alive), then release
+            // our DirectComposition objects. After an Explorer restart our HWND is already gone and
+            // each step may throw — that's expected, so each is guarded on its own.
             var c = _controller;
             _controller = null;
-            c.Close();
+            if (c is not null)
+            {
+                try
+                {
+                    c.RootVisualTarget = null;
+                }
+                catch (Exception ex) when (ex is COMException or InvalidOperationException)
+                {
+                }
+
+                c.Close();
+            }
+
+            _helperWindows?.Dispose();
+            _helperWindows = null;
+            _composition?.Dispose();
+            _composition = null;
         }
 
         base.Dispose(disposing);
@@ -279,13 +324,18 @@ internal sealed class WallpaperWindow : Form
             // WorkerW, which spans every monitor, so Windows hands us the parent's DPI — not the
             // DPI of the monitor we cover. The controller lets us switch off automatic detection
             // and set the correct scale ourselves; the WinForms control doesn't expose that.
-            var controller = await env.CreateCoreWebView2ControllerAsync(Handle);
+            // Visual hosting: the WebView renders into a DirectComposition visual on our window
+            // and receives input only via SendMouseInput (see CompositionHost for why).
+            var controller = await env.CreateCoreWebView2CompositionControllerAsync(Handle);
             if (IsDisposed)
             {
                 controller.Close();
                 return;
             }
 
+            _composition = new CompositionHost((HWND)Handle);
+            controller.RootVisualTarget = _composition.Visual;
+            _composition.Commit(); // DirectComposition shows nothing until committed
             _controller = controller;
             controller.DefaultBackgroundColor = Color.Black; // avoids a white flash before the page paints
             controller.ShouldDetectMonitorScaleChanges = false;
@@ -295,6 +345,9 @@ internal sealed class WallpaperWindow : Form
             controller.IsVisible = true;
 
             var core = controller.CoreWebView2;
+            // The browser process's invisible helper window would otherwise swallow real clicks
+            // meant for the desktop (see WebViewHelperWindows).
+            _helperWindows = new WebViewHelperWindows(core.BrowserProcessId);
             core.Settings.AreDefaultContextMenusEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.IsZoomControlEnabled = false;
@@ -308,7 +361,7 @@ internal sealed class WallpaperWindow : Form
             core.NavigationCompleted += (_, _) =>
             {
                 _pageLoaded = true;
-                _renderWidget = HWND.Null; // Chromium may have recreated its input window
+                _helperWindows?.ApplyAll();
                 PostMonitorInfoToPage();
                 PostPowerStateToPage();
                 if (_layout is not null)
@@ -368,6 +421,7 @@ internal sealed class WallpaperWindow : Form
             if (!_paused)
             {
                 controller.IsVisible = true; // also resumes a suspended WebView
+                _helperWindows?.ApplyAll();
                 return;
             }
 
@@ -422,37 +476,6 @@ internal sealed class WallpaperWindow : Form
                 PageMessage?.Invoke(this, new PageMessage(this, type, root));
                 break;
         }
-    }
-
-    /// <summary>Chromium's input window inside our WebView ("Chrome_RenderWidgetHostHWND").</summary>
-    private HWND RenderWidget()
-    {
-        if (!_renderWidget.IsNull && PInvoke.IsWindow(_renderWidget))
-        {
-            return _renderWidget;
-        }
-
-        // The WebView2 controller creates a small tree of child windows (owned by its browser
-        // process) under our HWND; the render widget is a descendant, so search recursively.
-        HWND found = HWND.Null;
-        PInvoke.EnumChildWindows((HWND)Handle, (hwnd, _) =>
-        {
-            if (Win32Text.ClassName(hwnd) == "Chrome_RenderWidgetHostHWND")
-            {
-                found = hwnd;
-                return false;
-            }
-
-            return true;
-        }, default);
-
-        _renderWidget = found;
-        if (found.IsNull)
-        {
-            Log.Info($"{_monitor.DeviceName}: render widget window not found yet.");
-        }
-
-        return found;
     }
 }
 
