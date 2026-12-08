@@ -72,6 +72,15 @@ Function first was the rule so far; this phase makes it look good before more fe
 - [x] Shared widget styles / design tokens applied to every widget and the dashboard
 - [x] Settings window, block overlay and pause dialog restyled to match
 
+## Phase 7b — Cube clock
+Clock digits built from small cubes that move and shake when the mouse passes over them.
+- [x] Tuning preview page (cube gap/depth, mouse reach/push/shake, springs, digit-change mode)
+- [x] `cubeclock` widget: 5×7 dot-matrix cubes on one canvas, pseudo-3D faces in the Instrument palette
+- [x] Spring physics: hover pushes cubes away, a fast sweep shakes and tumbles them; moving cubes glow orange
+- [x] Digit changes: cubes fly to their new cells (or pop / snap; setting)
+- [x] Frame loop only while cubes move; battery saver = static cubes, minutes only
+- [ ] Owner confirms on screen: readable time, hover/sweep, digit changes, idle CPU < 1%, battery saver, both monitors
+
 ## Phase 8 — Websites
 - [ ] MV3 extension (Chrome/Edge) reports active-tab domain over localhost WebSocket + shared secret
 - [ ] Domain rules reuse the Phase 5 engine
