@@ -406,7 +406,17 @@ internal sealed class WallpaperWindow : Form
             return;
         }
 
-        _controller.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
+        try
+        {
+            _controller.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(message));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // When Explorer restarts, WorkerW dies and takes this WebView2 with it before our
+            // TaskbarCreated rebuild runs; a foreground change in that gap (e.g. a usage push) would
+            // otherwise crash the app. Drop the message — the rebuilt window gets fresh state.
+            Log.Info($"Post to page skipped ({ex.GetType().Name}); WebView2 is gone, rebuild pending.");
+        }
     }
 
     private async void ApplyPaused()
