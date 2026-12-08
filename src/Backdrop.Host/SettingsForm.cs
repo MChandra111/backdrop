@@ -11,8 +11,9 @@ internal sealed record SettingsResult(
 
 /// <summary>
 /// Settings window. Unlike every other Backdrop window this is a normal top-level window (taskbar
-/// button, Alt-Tab) while open. Tab "Wallpaper": monitor selection + per-monitor widgets and their
-/// settings. Tab "Usage limits": per-app rules (SettingsForm.Rules.cs).
+/// button, Alt-Tab) while open. Section "Wallpaper": monitor selection + per-monitor widgets and their
+/// settings. Section "Usage limits": per-app rules (SettingsForm.Rules.cs). Sections are picked from
+/// a side nav rather than a TabControl, whose tab strip can't be drawn dark on Windows 10.
 /// </summary>
 internal sealed partial class SettingsForm : Form
 {
@@ -60,6 +61,7 @@ internal sealed partial class SettingsForm : Form
         var save = new Button { Text = "Save", AutoSize = true, DialogResult = DialogResult.None };
         var cancel = new Button { Text = "Cancel", AutoSize = true, DialogResult = DialogResult.Cancel };
         save.Click += (_, _) => SaveAndClose();
+        Theme.Primary(save);
         cancel.Click += (_, _) => Close();
         AcceptButton = save;
         CancelButton = cancel;
@@ -105,18 +107,26 @@ internal sealed partial class SettingsForm : Form
             ForeColor = SystemColors.GrayText,
         });
 
-        // TabControl can't auto-size to its pages; a fixed size with scrolling pages is enough.
-        var tabs = new TabControl { Size = new Size(600, 660) };
-        var wallpaperPage = new TabPage("Wallpaper") { AutoScroll = true, Padding = new Padding(8) };
+        // Pages share one fixed-size host (they can't auto-size to each other); each scrolls.
+        var pages = new Panel { Size = new Size(600, 660), Margin = Padding.Empty };
+        var wallpaperPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill };
         wallpaperPage.Controls.Add(layout);
-        var rulesPage = new TabPage("Usage limits") { AutoScroll = true, Padding = new Padding(8) };
+        var rulesPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill, Visible = false };
         rulesPage.Controls.Add(BuildRulesPanel(config.Rules, knownApps));
-        tabs.TabPages.AddRange([wallpaperPage, rulesPage]);
+        pages.Controls.AddRange([wallpaperPage, rulesPage]);
 
-        var outer = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Dock = DockStyle.Fill };
-        outer.Controls.Add(tabs);
-        outer.Controls.Add(buttons);
+        var nav = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 12, 0) };
+        nav.Controls.Add(new Label { Text = "backdrop · settings", AutoSize = true, Font = Theme.Num(10f), ForeColor = Theme.Accent, Margin = new Padding(4, 6, 3, 14) });
+        nav.Controls.Add(NavButton("Wallpaper", wallpaperPage, selected: true));
+        nav.Controls.Add(NavButton("Usage limits", rulesPage, selected: false));
+
+        var outer = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
+        outer.Controls.Add(nav, 0, 0);
+        outer.Controls.Add(pages, 1, 0);
+        outer.Controls.Add(buttons, 0, 1);
+        outer.SetColumnSpan(buttons, 2);
         Controls.Add(outer);
+        Theme.ApplyWindow(this);
 
         bool all = config.Monitors.Mode == MonitorMode.All;
         _allRadio.Checked = all;
@@ -298,6 +308,47 @@ internal sealed partial class SettingsForm : Form
         }
 
         _monitorList.EndUpdate();
+    }
+
+    /// <summary>
+    /// A section button in the side nav: radio buttons in one container are mutually exclusive, and
+    /// Appearance.Button draws them as flat toggles. The checked one gets an accent bar.
+    /// </summary>
+    private static RadioButton NavButton(string text, Control page, bool selected)
+    {
+        var button = new RadioButton
+        {
+            Text = text,
+            Tag = Theme.NavTag,
+            Appearance = Appearance.Button,
+            FlatStyle = FlatStyle.Flat,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Size = new Size(150, 34),
+            Padding = new Padding(12, 0, 0, 0),
+            Margin = new Padding(0, 0, 0, 2),
+            Font = Theme.Ui(10f),
+            Cursor = Cursors.Hand,
+            BackColor = Theme.Bg,
+            ForeColor = Theme.Ink2,
+        };
+        button.FlatAppearance.BorderSize = 0;
+        button.FlatAppearance.CheckedBackColor = Theme.Surface;
+        button.FlatAppearance.MouseOverBackColor = Theme.Hover;
+        button.CheckedChanged += (_, _) =>
+        {
+            page.Visible = button.Checked;
+            button.ForeColor = button.Checked ? Theme.Ink : Theme.Ink2;
+        };
+        button.Paint += (_, e) =>
+        {
+            if (button.Checked)
+            {
+                using var bar = new SolidBrush(Theme.Accent);
+                e.Graphics.FillRectangle(bar, 0, 0, Math.Max(2, button.DeviceDpi / 48), button.Height);
+            }
+        };
+        button.Checked = selected;
+        return button;
     }
 
     private HashSet<string> CheckedIds() =>

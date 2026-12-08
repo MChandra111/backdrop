@@ -160,7 +160,7 @@ internal sealed partial class SettingsForm
             var item = new ListViewItem([r.Exe.Length > 0 ? r.Exe : "(choose an app)", s_kindNames[(int)r.Kind], r.Describe()]);
             if (!r.Enabled)
             {
-                item.ForeColor = SystemColors.GrayText;
+                item.ForeColor = Theme.Ink3;
             }
 
             _ruleList.Items.Add(item);
@@ -210,7 +210,7 @@ internal sealed partial class SettingsForm
         item.SubItems[0].Text = rule.Exe.Length > 0 ? rule.Exe : "(choose an app)";
         item.SubItems[1].Text = s_kindNames[(int)rule.Kind];
         item.SubItems[2].Text = rule.Describe();
-        item.ForeColor = rule.Enabled ? SystemColors.WindowText : SystemColors.GrayText;
+        item.ForeColor = rule.Enabled ? Theme.Ink : Theme.Ink3;
     }
 
     private void ShowRuleFields(RuleKind kind)
