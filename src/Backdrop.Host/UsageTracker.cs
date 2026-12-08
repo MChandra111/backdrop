@@ -6,8 +6,8 @@ namespace Backdrop.Host;
 /// <summary>
 /// Turns foreground changes into usage segments. Exactly one segment is open while an app is in
 /// the foreground and the user is actually there: not while the session is locked, the machine is
-/// asleep, or there has been no input for <see cref="IdleThreshold"/> (unless the app is
-/// fullscreen — a video or game without input is still being used).
+/// asleep, or there has been no input for <see cref="IdleThreshold"/> (unless the app is in true,
+/// borderless fullscreen — a video or game without input is still being used).
 /// </summary>
 internal sealed class UsageTracker : IDisposable
 {

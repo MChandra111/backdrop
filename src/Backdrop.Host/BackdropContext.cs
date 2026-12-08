@@ -129,7 +129,7 @@ internal sealed class BackdropContext : ApplicationContext
         _foreground.Changed += (_, _) => ApplyForegroundState();
 
         _usageStore = new UsageStore();
-        _tracker = new UsageTracker(_usageStore, () => _foreground.State.FullscreenMonitor is not null);
+        _tracker = new UsageTracker(_usageStore, ForegroundIsTrueFullscreen);
         _enforcer = new Enforcer(_tracker, () => _config.Rules,
             text => _tray.ShowBalloonTip(8000, "Backdrop", text, ToolTipIcon.Warning));
         _enforcer.PauseChanged += (_, _) => UpdatePauseUi();
@@ -323,6 +323,21 @@ internal sealed class BackdropContext : ApplicationContext
         }
     }
 
+    /// <summary>A video or game in real fullscreen: covers its monitor AND has no title bar. A
+    /// maximized window also covers its monitor when the taskbar is elsewhere, but must still
+    /// count as idle when nobody touches it.</summary>
+    private bool ForegroundIsTrueFullscreen()
+    {
+        if (_foreground.State.FullscreenMonitor is null)
+        {
+            return false;
+        }
+
+        var style = (Windows.Win32.UI.WindowsAndMessaging.WINDOW_STYLE)PInvoke.GetWindowLong(
+            _foreground.Window, Windows.Win32.UI.WindowsAndMessaging.WINDOW_LONG_PTR_INDEX.GWL_STYLE);
+        return (style & Windows.Win32.UI.WindowsAndMessaging.WINDOW_STYLE.WS_CAPTION) != Windows.Win32.UI.WindowsAndMessaging.WINDOW_STYLE.WS_CAPTION;
+    }
+
     /// <summary>{type:"usage"} to every page: today's per-app totals with their daily limits.</summary>
     private void PushUsage()
     {
@@ -345,8 +360,7 @@ internal sealed class BackdropContext : ApplicationContext
             .Where(r => r.Enabled && r.Kind == RuleKind.Limit)
             .GroupBy(r => r.Exe, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.Min(r => r.DailyMinutes) * 60, StringComparer.OrdinalIgnoreCase);
-        var blocked = new HashSet<string>(_config.Rules.Where(r => r.Enabled && r.Kind == RuleKind.Block).Select(r => r.Exe),
-            StringComparer.OrdinalIgnoreCase);
+        var now = DateTime.Now;
         return new
         {
             type = "usage",
@@ -358,7 +372,7 @@ internal sealed class BackdropContext : ApplicationContext
                 name = u.DisplayName,
                 seconds = Math.Round(u.Seconds),
                 limitSeconds = limits.TryGetValue(u.Exe, out int l) ? l : (int?)null,
-                blocked = blocked.Contains(u.Exe),
+                blocked = RulesEngine.Evaluate(_config.Rules, u.Exe, TimeSpan.FromSeconds(u.Seconds), now).Blocked,
             }),
         };
     }
