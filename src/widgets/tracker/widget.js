@@ -1,5 +1,7 @@
 // Habit tracker: daily checkboxes and counters. The item list comes from settings
 // ("Water:count:8; Exercise:check"); today's values are stored per date, so a new day starts empty.
+// Each item shows the last 7 days as dots ("done 5 of last 7 days"): forgiving progress, so no
+// streaks to lose, no resets and no red for missed days.
 export function mount(root, ctx) {
   const items = parseItems(String(ctx.settings.items ?? ""));
   root.innerHTML = `<div class="header"><div class="title">Today</div><div class="summary"></div></div><ul></ul>`;
@@ -7,8 +9,10 @@ export function mount(root, ctx) {
   const summary = root.querySelector(".summary");
   let midnightTimer = 0;
 
-  const dayKey = () => {
-    const d = new Date();
+  const showWeek = ctx.settings.showWeek !== false;
+  const dayKey = (daysAgo = 0) => {
+    const now = new Date();
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysAgo);
     return `day:${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
   const load = () => ctx.storage.get(dayKey(), {});
@@ -17,6 +21,8 @@ export function mount(root, ctx) {
 
   function render() {
     const values = load();
+    // Oldest → today, so the dots read left to right like the days.
+    const week = showWeek ? [6, 5, 4, 3, 2, 1, 0].map((ago) => (ago === 0 ? values : ctx.storage.get(dayKey(ago), {}))) : [];
     list.replaceChildren();
     for (const item of items) {
       const li = document.createElement("li");
@@ -48,11 +54,29 @@ export function mount(root, ctx) {
         count.append(minus, value, plus);
         li.append(name, count);
       }
+      if (showWeek) li.append(weekDots(item, week));
       list.append(li);
     }
 
     const done = items.filter((i) => isDone(i, values[i.name])).length;
     summary.textContent = items.length ? `${done}/${items.length} done` : "Add items in Settings";
+  }
+
+  function weekDots(item, week) {
+    const dots = document.createElement("span");
+    dots.className = "week";
+    let done = 0;
+    for (const day of week) {
+      const dot = document.createElement("i");
+      if (isDone(item, day[item.name])) { dot.className = "on"; done++; }
+      dots.append(dot);
+    }
+    dots.title = `Done ${done} of the last 7 days`;
+    const n = document.createElement("span");
+    n.className = "week-n num";
+    n.textContent = `${done}/7`;
+    dots.append(n);
+    return dots;
   }
 
   function update(name, value) {
