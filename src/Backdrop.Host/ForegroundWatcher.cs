@@ -68,6 +68,12 @@ internal sealed class ForegroundWatcher : IDisposable
 
     public ForegroundState State => _state;
 
+    /// <summary>The foreground window as last seen (may be null during transitions).</summary>
+    public HWND Window => _foreground;
+
+    /// <summary>Raised on the UI thread when <see cref="Window"/> changes (usage tracking).</summary>
+    public event EventHandler? WindowChanged;
+
     public void Dispose()
     {
         _locationHook?.Dispose();
@@ -142,6 +148,7 @@ internal sealed class ForegroundWatcher : IDisposable
 
     private unsafe void Track(HWND foreground)
     {
+        bool changed = foreground != _foreground;
         _foreground = foreground;
 
         // Watch size changes of the foreground window only: scope the LOCATIONCHANGE hook to its
@@ -162,6 +169,10 @@ internal sealed class ForegroundWatcher : IDisposable
         }
 
         Evaluate();
+        if (changed)
+        {
+            WindowChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
 
     private void Evaluate()

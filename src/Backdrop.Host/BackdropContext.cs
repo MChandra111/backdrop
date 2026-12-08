@@ -38,6 +38,8 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly DesktopInput _input;
     private bool _simulatedBatterySaver;
     private readonly WidgetCatalog _catalog;
+    private readonly UsageStore _usageStore;
+    private readonly UsageTracker _tracker;
     // Timer/countdown alarms requested by widgets, keyed by widget instance. Host-side so they
     // still fire while the page is suspended (fullscreen app) — page timers would not.
     private readonly Dictionary<string, System.Windows.Forms.Timer> _alarms = new(StringComparer.Ordinal);
@@ -120,6 +122,13 @@ internal sealed class BackdropContext : ApplicationContext
         _input = new DesktopInput(WindowAt);
         _foreground = new ForegroundWatcher();
         _foreground.Changed += (_, _) => ApplyForegroundState();
+
+        _usageStore = new UsageStore();
+        _tracker = new UsageTracker(_usageStore, () => _foreground.State.FullscreenMonitor is not null);
+        _foreground.WindowChanged += (_, _) => OnForegroundWindowChanged();
+        _messages.SessionLockChanged += (_, locked) => _tracker.SetLocked(locked);
+        _messages.SuspendChanged += (_, suspended) => _tracker.SetSuspended(suspended);
+        OnForegroundWindowChanged();
 
         StartAttach();
         ApplyForegroundState();
@@ -281,6 +290,20 @@ internal sealed class BackdropContext : ApplicationContext
         {
             w.SetPaused(state.FullscreenMonitor == w.Monitor.Bounds);
         }
+    }
+
+    /// <summary>Feeds the usage tracker. The desktop and our own windows (Settings, the block
+    /// overlay) are not "an app being used".</summary>
+    private void OnForegroundWindowChanged()
+    {
+        var hwnd = _foreground.Window;
+        AppInfo? app = DesktopAttacher.IsDesktopWindow(hwnd) ? null : ProcessIdentity.FromWindow(hwnd);
+        if (app is not null && app.ProcessId == (uint)System.Environment.ProcessId)
+        {
+            app = null;
+        }
+
+        _tracker.SetForeground(app);
     }
 
     private void ApplyPowerState()
@@ -536,6 +559,8 @@ internal sealed class BackdropContext : ApplicationContext
         _alarms.Clear();
         _input.Dispose(); // unhook the mouse first: nothing must forward into windows being destroyed
         _foreground.Dispose();
+        _tracker.Dispose(); // stores the open usage segment
+        _usageStore.Dispose();
         _parentWatcher?.Dispose();
         _messages.Dispose();
         DisposeAllWindows();

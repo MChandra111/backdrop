@@ -20,6 +20,12 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
     private const int WM_HOTKEY = 0x0312;
     private const int WM_POWERBROADCAST = 0x0218;
     private const int PBT_POWERSETTINGCHANGE = 0x8013;
+    private const int PBT_APMSUSPEND = 0x0004;
+    private const int PBT_APMRESUMESUSPEND = 0x0007;
+    private const int PBT_APMRESUMEAUTOMATIC = 0x0012;
+    private const int WM_WTSSESSION_CHANGE = 0x02B1;
+    private const int WTS_SESSION_LOCK = 0x7;
+    private const int WTS_SESSION_UNLOCK = 0x8;
 
     // GUID_POWER_SAVING_STATUS from winnt.h (battery saver on/off).
     private static readonly Guid GuidPowerSavingStatus = new("E00958C0-C213-4ACE-AC77-FECCED2EEEA5");
@@ -27,6 +33,8 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
     private readonly uint _taskbarCreatedMsg;
     private bool _hotkeyRegistered;
     private HPOWERNOTIFY _powerNotify;
+    private bool _sessionNotify;
+    private bool _suspended;
 
     public MessageWindow()
     {
@@ -43,7 +51,21 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
         });
 
         RegisterBatterySaverNotification();
+
+        // Lock/unlock arrive as WM_WTSSESSION_CHANGE only after opting in (0 = NOTIFY_FOR_THIS_SESSION).
+        _sessionNotify = PInvoke.WTSRegisterSessionNotification((HWND)Handle, 0);
+        if (!_sessionNotify)
+        {
+            Log.Error("WTSRegisterSessionNotification failed; locked time may be counted as usage",
+                new System.ComponentModel.Win32Exception());
+        }
     }
+
+    /// <summary>Workstation locked (true) / unlocked (false).</summary>
+    public event EventHandler<bool>? SessionLockChanged;
+
+    /// <summary>Machine going to sleep (true) / resumed (false).</summary>
+    public event EventHandler<bool>? SuspendChanged;
 
     /// <summary>Battery saver turned on/off. Also raised once right after startup with the
     /// current state (Windows sends the current value when we register).</summary>
@@ -119,10 +141,33 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
                 case WM_POWERBROADCAST when (int)m.WParam == PBT_POWERSETTINGCHANGE:
                     OnPowerSettingChange(m.LParam);
                     break;
+                // Broadcast to every top-level window, no registration needed. Resume can arrive
+                // twice (AUTOMATIC, then RESUMESUSPEND when the user touches input): report once.
+                case WM_POWERBROADCAST when (int)m.WParam == PBT_APMSUSPEND:
+                    SetSuspended(true);
+                    break;
+                case WM_POWERBROADCAST when (int)m.WParam is PBT_APMRESUMEAUTOMATIC or PBT_APMRESUMESUSPEND:
+                    SetSuspended(false);
+                    break;
+                case WM_WTSSESSION_CHANGE when (int)m.WParam is WTS_SESSION_LOCK or WTS_SESSION_UNLOCK:
+                    bool locked = (int)m.WParam == WTS_SESSION_LOCK;
+                    Log.Info($"Session {(locked ? "locked" : "unlocked")}.");
+                    SessionLockChanged?.Invoke(this, locked);
+                    break;
             }
         }
 
         base.WndProc(ref m);
+    }
+
+    private void SetSuspended(bool suspended)
+    {
+        if (suspended != _suspended)
+        {
+            _suspended = suspended;
+            Log.Info(suspended ? "System suspending." : "System resumed.");
+            SuspendChanged?.Invoke(this, suspended);
+        }
     }
 
     private unsafe void RegisterBatterySaverNotification()
@@ -159,6 +204,12 @@ internal sealed class MessageWindow : NativeWindow, IDisposable
 
     public void Dispose()
     {
+        if (_sessionNotify)
+        {
+            PInvoke.WTSUnRegisterSessionNotification((HWND)Handle);
+            _sessionNotify = false;
+        }
+
         if (_powerNotify.Value != default)
         {
             PInvoke.UnregisterPowerSettingNotification(_powerNotify);

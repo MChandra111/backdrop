@@ -20,6 +20,8 @@
   <ItemGroup>
     <!-- WebView2 WinForms control + CoreWebView2 API. Uses the machine's Evergreen runtime
          (checked at startup in WebView2Check.cs); nothing browser-sized ships with us. -->
+    <!-- Usage history (UsageStore.cs). Bundles its own native e_sqlite3; nothing to install. -->
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.11" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
     <!-- Source generator: lists Win32 APIs in NativeMethods.txt, generates typed P/Invoke. -->
     <PackageReference Include="Microsoft.Windows.CsWin32" Version="0.3.106">
