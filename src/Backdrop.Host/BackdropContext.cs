@@ -44,9 +44,11 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly ToolStripMenuItem _pauseItem;
     private PauseBlockingForm? _pauseForm;
     private PromptForm? _prompt; // at most one widget text prompt at a time
-    // Timer/countdown alarms requested by widgets, keyed by widget instance. Host-side so they
-    // still fire while the page is suspended (fullscreen app) — page timers would not.
-    private readonly Dictionary<string, System.Windows.Forms.Timer> _alarms = new(StringComparer.Ordinal);
+    // Timer/countdown alarms requested by widgets, keyed by widget instance: each instance owns a
+    // list (e.g. the Pomodoro's upcoming phase ends). Host-side so they still fire while the page
+    // is suspended (fullscreen app) — page timers would not.
+    private const int MaxAlarmsPerWidget = 32;
+    private readonly Dictionary<string, List<System.Windows.Forms.Timer>> _alarms = new(StringComparer.Ordinal);
 
     // Grid geometry in CSS pixels (scaled by the monitor's DPI in the page).
     private const int GridCell = 96;
@@ -535,36 +537,86 @@ internal sealed class BackdropContext : ApplicationContext
         ConfigStore.Save(_config);
     }
 
-    /// <summary>{type:"alarm", id, at: epoch-ms | null, text} — schedule (or cancel) a tray notification.</summary>
+    /// <summary>{type:"alarm", id, at: epoch-ms | null, text} or {type:"alarm", id, alarms:[{at, text}]}
+    /// — replace this widget instance's scheduled tray notifications (null / empty list cancels).</summary>
     private void SetAlarm(JsonElement root)
     {
         string id = root.GetProperty("id").GetString() ?? "";
+        CancelAlarms(id);
+        if (id.Length is 0 or > 100)
+        {
+            return;
+        }
+
+        var requested = new List<(long At, string Text)>();
+        if (root.TryGetProperty("alarms", out var list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var a in list.EnumerateArray())
+            {
+                if (a.ValueKind == JsonValueKind.Object && TryAlarm(a, out var alarm))
+                {
+                    requested.Add(alarm);
+                }
+            }
+        }
+        else if (TryAlarm(root, out var single))
+        {
+            requested.Add(single);
+        }
+
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var timers = new List<System.Windows.Forms.Timer>();
+        foreach (var (at, text) in requested.OrderBy(a => a.At).Take(MaxAlarmsPerWidget))
+        {
+            long dueMs = at - now;
+            // A one-shot WinForms timer per alarm (not a polling loop); Interval must be ≥ 1 and fit
+            // an int (~24.8 days). WM_TIMER is delivered late, never early, after sleep/resume.
+            var timer = new System.Windows.Forms.Timer { Interval = (int)Math.Clamp(dueMs, 1, int.MaxValue) };
+            timer.Tick += (_, _) =>
+            {
+                timer.Dispose();
+                if (_alarms.TryGetValue(id, out var mine))
+                {
+                    mine.Remove(timer);
+                }
+
+                Log.Info($"Alarm '{id}' fired.");
+                _tray.ShowBalloonTip(10000, "Backdrop", text.Length > 0 ? text : "Timer finished", ToolTipIcon.Info);
+            };
+            timers.Add(timer);
+            timer.Start();
+        }
+
+        if (timers.Count > 0)
+        {
+            _alarms[id] = timers;
+            Log.Info($"Alarm '{id}': {timers.Count} set, next in " +
+                $@"{TimeSpan.FromMilliseconds(Math.Max(requested.Min(a => a.At) - now, 0)):hh\:mm\:ss}.");
+        }
+    }
+
+    private static bool TryAlarm(JsonElement e, out (long At, string Text) alarm)
+    {
+        alarm = default;
+        if (!e.TryGetProperty("at", out var at) || at.ValueKind != JsonValueKind.Number || !at.TryGetInt64(out long ms))
+        {
+            return false;
+        }
+
+        string text = e.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() ?? "" : "";
+        alarm = (ms, text.Length > 200 ? text[..200] : text);
+        return true;
+    }
+
+    private void CancelAlarms(string id)
+    {
         if (_alarms.Remove(id, out var old))
         {
-            old.Dispose();
+            foreach (var t in old)
+            {
+                t.Dispose();
+            }
         }
-
-        var at = root.GetProperty("at");
-        if (at.ValueKind != JsonValueKind.Number || id.Length is 0 or > 100)
-        {
-            return; // cancelled
-        }
-
-        string text = root.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "";
-        text = text.Length > 200 ? text[..200] : text;
-        long dueMs = at.GetInt64() - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        // A one-shot WinForms timer (not a polling loop); Interval must be ≥ 1 and fit an int.
-        var timer = new System.Windows.Forms.Timer { Interval = (int)Math.Clamp(dueMs, 1, int.MaxValue) };
-        timer.Tick += (_, _) =>
-        {
-            timer.Dispose();
-            _alarms.Remove(id);
-            Log.Info($"Alarm '{id}' fired.");
-            _tray.ShowBalloonTip(10000, "Backdrop", text.Length > 0 ? text : "Timer finished", ToolTipIcon.Info);
-        };
-        _alarms[id] = timer;
-        timer.Start();
-        Log.Info($"Alarm '{id}' set for {TimeSpan.FromMilliseconds(Math.Max(dueMs, 0)):hh\\:mm\\:ss} from now.");
     }
 
     /// <summary>{type:"prompt", id, title, placeholder} — a widget needs a line of text (keyboard input
@@ -715,12 +767,10 @@ internal sealed class BackdropContext : ApplicationContext
         _pauseForm?.Close();
         _prompt?.Close();
         _enforcer.Dispose();
-        foreach (var t in _alarms.Values)
+        foreach (var id in _alarms.Keys.ToList())
         {
-            t.Dispose();
+            CancelAlarms(id);
         }
-
-        _alarms.Clear();
         _input.Dispose(); // unhook the mouse first: nothing must forward into windows being destroyed
         _foreground.Dispose();
         _tracker.Dispose(); // stores the open usage segment
