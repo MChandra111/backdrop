@@ -42,6 +42,20 @@
     <None Include="..\widgets\*\**\*" Link="wwwroot\widgets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- An incremental build never deletes output files, so a widget folder removed from src/widgets
+       would still be found by WidgetCatalog. Delete output widget folders that have no source. -->
+  <Target Name="PruneRemovedWidgets" BeforeTargets="CopyFilesToOutputDirectory">
+    <ItemGroup>
+      <_SourceWidgetDir Include="$([System.IO.Directory]::GetDirectories('$(MSBuildProjectDirectory)\..\widgets'))" />
+      <_SourceWidgetName Include="@(_SourceWidgetDir->'%(Filename)%(Extension)')" />
+      <_OutputWidgetDir Include="$([System.IO.Directory]::GetDirectories('$(OutDir)wwwroot\widgets'))"
+                        Condition="Exists('$(OutDir)wwwroot\widgets')" />
+      <_OutputWidgetName Include="@(_OutputWidgetDir->'%(Filename)%(Extension)')" />
+      <_StaleWidgetName Include="@(_OutputWidgetName)" Exclude="@(_SourceWidgetName)" />
+    </ItemGroup>
+    <RemoveDir Directories="@(_StaleWidgetName->'$(OutDir)wwwroot\widgets\%(Identity)')" />
+  </Target>
+
   <!-- The WebView2 package always references its WPF assembly, which drags in WindowsBase 5.0 and
        causes MSB3277 in a WinForms-only app. We never use it, so drop that reference. -->
   <Target Name="DropWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">

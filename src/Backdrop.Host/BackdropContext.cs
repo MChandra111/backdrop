@@ -451,7 +451,7 @@ internal sealed class BackdropContext : ApplicationContext
         {
             if (_catalog.Find(p.WidgetId) is not { } m)
             {
-                continue; // widget removed from this build; keep the placement in config untouched
+                continue; // widget removed from this build; the next Settings save drops the placement
             }
 
             widgets.Add(new
@@ -660,7 +660,9 @@ internal sealed class BackdropContext : ApplicationContext
         {
             var layout = _config.LayoutFor(monitorId, _catalog);
             var wanted = choices.ToDictionary(c => c.WidgetId, StringComparer.Ordinal);
-            layout.Widgets.RemoveAll(p => _catalog.Find(p.WidgetId) is not null && !wanted.ContainsKey(p.WidgetId));
+            // Drops unticked widgets and placements of widgets no longer in this build (e.g. the
+            // Focus and Habit tracker widgets removed in Phase 6b).
+            layout.Widgets.RemoveAll(p => _catalog.Find(p.WidgetId) is null || !wanted.ContainsKey(p.WidgetId));
             foreach (var choice in choices)
             {
                 var p = layout.Widgets.FirstOrDefault(w => w.WidgetId == choice.WidgetId);
