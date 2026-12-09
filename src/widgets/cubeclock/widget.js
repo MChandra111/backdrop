@@ -1,5 +1,5 @@
-// Cube clock: HH:MM(:SS) in a 5×7 dot-matrix font where every dot is a small pseudo-3D cube on one
-// <canvas>. The cursor pushes nearby cubes away, a fast sweep shakes and tumbles them, and springs
+// Cube clock: HH:MM(:SS) in a 5×7 dot-matrix font where every dot is a small shaded square cube on
+// one <canvas>. The cursor pushes nearby cubes away, a fast sweep shakes and tumbles them, and springs
 // pull them home. When a digit changes, its cubes fly to their new cells (or pop / snap).
 //
 // Idle cost: requestAnimationFrame runs only while some cube is still moving and stops once all
@@ -26,8 +26,8 @@ const cellsOf = (ch) => FONT[ch].flatMap((row, r) => [...row].flatMap((b, c) => 
 
 // Look and feel, tuned on the preview bench. Sizes are fractions of the cell pitch, so they scale
 // with the widget.
-const GAP = 0.16;        // space between cubes
-const DEPTH = 0.32;      // how far the receding faces stick out
+const GAP = 0.1;         // space between cubes
+const SHADE = 0.62;      // bottom of each cube's gradient: 1 = flat, lower = darker bottom
 const GHOST = 0.05;      // alpha of unlit cells (0 = hidden)
 const RADIUS = 2.6;      // cursor reach, in cells
 const PUSH = 0.55;       // offset at the cursor while hovering, in cells
@@ -129,10 +129,9 @@ export function mount(root, ctx) {
     cssW = r.width; cssH = r.height; dpr = devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(cssW * dpr));
     canvas.height = Math.max(1, Math.round(cssH * dpr));
-    const extra = (1 - GAP) * DEPTH * 0.71; // receding faces stick out up-right; keep them inside
-    P = Math.max(2, Math.min(cssW / (cols + extra + 0.4), cssH / (7 + extra + 0.4)));
-    ox = (cssW - cols * P) / 2 - (extra * P) / 2;
-    oy = (cssH - 7 * P) / 2 + (extra * P) / 2;
+    P = Math.max(2, Math.min(cssW / (cols + 0.4), cssH / 7.4));
+    ox = (cssW - cols * P) / 2;
+    oy = (cssH - 7 * P) / 2;
     for (const q of cubes) { q.x = q.y = q.vx = q.vy = 0; }
     draw();
   }
@@ -200,38 +199,26 @@ export function mount(root, ctx) {
   function draw() {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, cssW, cssH);
-    const size = P * (1 - GAP), dep = size * DEPTH * 0.71, DX = dep, DY = -dep;
+    const size = P * (1 - GAP);
     if (ghosts.length) {
       g.fillStyle = `rgba(255,255,255,${GHOST})`;
       for (const [c, r] of ghosts) g.fillRect(ox + (c + 0.5) * P - size / 2, oy + (r + 0.5) * P - size / 2, size, size);
     }
-    const geo = cubes.map((q) => {
-      const s = (size * q.s) / 2, cx = ox + (q.hx + 0.5) * P + q.x, cy = oy + (q.hy + 0.5) * P + q.y;
-      const co = Math.cos(q.a), si = Math.sin(q.a);
-      const pts = [[-s, -s], [s, -s], [s, s], [-s, s]].map(([x, y]) => [cx + x * co - y * si, cy + x * si + y * co]);
+    // Flat 2D cubes, each shaded with a top-to-bottom gradient. Drawn in the cube's own frame
+    // (translate + rotate via setTransform) so a tumbling cube is just a rotated square.
+    for (const q of cubes) {
+      const s = (size * q.s) / 2;
+      if (s < 0.15) continue;
+      const cx = ox + (q.hx + 0.5) * P + q.x, cy = oy + (q.hy + 0.5) * P + q.y;
+      const co = Math.cos(q.a) * dpr, si = Math.sin(q.a) * dpr;
+      g.setTransform(co, si, -si, co, cx * dpr, cy * dpr);
       const heat = glow ? Math.min(1, Math.hypot(q.x, q.y) / (P * 0.9) + Math.hypot(q.vx, q.vy) / (P * 16)) : 0;
-      return { pts, base: heat > 0.01 ? mix(INK, ACC, heat) : INK, s };
-    });
-    // Pass 1: receding faces. All cubes share one front plane, so every receding face lies behind
-    // every front face: drawing all of them first gives correct overlap without sorting.
-    for (const { pts, base, s } of geo) {
-      if (s < 0.3 || dep < 0.3) continue;
-      for (let i = 0; i < 4; i++) {
-        const p = pts[i], n = pts[(i + 1) % 4], nx = n[1] - p[1], ny = p[0] - n[0]; // outward normal
-        if (nx * DX + ny * DY <= 0) continue;                                       // faces away
-        const up = Math.max(0, -ny / Math.hypot(nx, ny));                          // tops lighter than sides
-        g.fillStyle = rgb(mix(BG, base, 0.26 + 0.3 * up));
-        g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(n[0], n[1]);
-        g.lineTo(n[0] + DX, n[1] + DY); g.lineTo(p[0] + DX, p[1] + DY); g.fill();
-      }
-    }
-    // Pass 2: front faces.
-    for (const { pts, base, s } of geo) {
-      if (s < 0.3) continue;
-      g.fillStyle = rgb(base);
-      g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < 4; i++) g.lineTo(pts[i][0], pts[i][1]);
-      g.fill();
+      const base = heat > 0.01 ? mix(INK, ACC, heat) : INK;
+      const grad = g.createLinearGradient(0, -s, 0, s);
+      grad.addColorStop(0, rgb(base));
+      grad.addColorStop(1, rgb(mix(BG, base, SHADE)));
+      g.fillStyle = grad;
+      g.fillRect(-s, -s, 2 * s, 2 * s);
     }
   }
 
@@ -276,9 +263,8 @@ export function mount(root, ctx) {
     const parts = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: seconds ? "2-digit" : undefined })
       .formatToParts(now);
     const get = (type) => parts.find((p) => p.type === type)?.value.padStart(2, "0") ?? "00";
-    const period = parts.find((p) => p.type === "dayPeriod")?.value; // 12-hour locales: AM/PM goes on the date line
     setText(`${get("hour")}:${get("minute")}${seconds ? ":" + get("second") : ""}`, animate);
-    dateEl.textContent = dateFmt.format(now) + (period ? ` · ${period}` : "");
+    dateEl.textContent = dateFmt.format(now); // 12-hour locales: no AM/PM shown (owner's choice)
     const delay = seconds
       ? 1000 - now.getMilliseconds() + 5
       : 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 5;

@@ -5,7 +5,7 @@ _Overwritten every session. Keep it short._
 
 **Phase 7b (cube clock) is built on branch `phase-7b-cube-clock`; PR open, not merged — waiting
 for the owner's on-screen check.** New widget `src/widgets/cubeclock/` ("Cube clock", off by
-default): HH:MM in a 5×7 dot matrix of pseudo-3D cubes on one canvas; hover pushes cubes, a fast
+default): HH:MM in a 5×7 dot matrix of flat, gradient-shaded cubes on one canvas (no AM/PM); hover pushes cubes, a fast
 sweep shakes/tumbles them (orange while moving), springs pull them back; digit changes fly cubes
 to their new cells. Settings: seconds (default off), date, mouse reaction 0–3, digit change
 fly/pop/snap, glow. Tested in a browser harness (0 animation frames when idle, ~0.35 s bursts per
