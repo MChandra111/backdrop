@@ -1,6 +1,6 @@
 /* No panel: the clock sits straight on the scene. container-type lets the text scale with the
    widget's size (cqh/cqw units). */
-.root { background: none; border: none; box-shadow: none; animation: none; container-type: size;
+.root { background: none; border: none; box-shadow: none; animation: none; container-type: size; overflow: visible;
         display: grid; place-content: center; text-align: center; }
 .root:not(.bare):hover { transform: none; }
 .time { font-family: var(--font-num); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1;

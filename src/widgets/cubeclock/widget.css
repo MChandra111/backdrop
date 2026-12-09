@@ -1,8 +1,9 @@
 /* No panel, like the clock: the cubes sit straight on the scene. The canvas fills the widget;
    widget.js positions the date in the side column and sets its font size from the cube pitch. */
-.root { background: none; border: none; box-shadow: none; padding: 0; animation: none; }
+.root { background: none; border: none; box-shadow: none; padding: 0; animation: none; overflow: visible; }
 .root:not(.bare):hover { transform: none; }
-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* Overhangs the widget by a few cells (size and offset set by widget.js); never takes the mouse. */
+canvas { position: absolute; display: block; pointer-events: none; }
 .date { position: absolute; font-family: var(--font-ui); font-weight: 800;
         line-height: 1.15; white-space: nowrap; pointer-events: none; }
 .date span { display: block; overflow: hidden; text-overflow: clip; }

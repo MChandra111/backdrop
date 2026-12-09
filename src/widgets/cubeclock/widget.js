@@ -41,6 +41,7 @@ const GHOST = 0.02;      // alpha of unlit cells, in the ink colour (0 = hidden)
 const SMALL = 0.5;       // seconds are drawn at this fraction of the main digits
 const SIDE_W = 11;       // side column width in main-cell units: two half-size digits + gap
 const SIDE_SEP = 3;      // space between the minutes and the side column
+const BLEED = 3;         // canvas margin outside the widget, in cells (room for scattered cubes)
 const RADIUS = 2.6;      // cursor reach, in cells
 const PUSH = 0.55;       // offset at the cursor while hovering, in cells
 const SHAKE = 1.0, SPIN = 1.0;
@@ -149,13 +150,18 @@ export function mount(root, ctx) {
   }
 
   function layout() {
-    const r = canvas.getBoundingClientRect();
-    cssW = r.width; cssH = r.height; dpr = devicePixelRatio || 1;
+    // The digits fill the widget; the canvas reaches BLEED cells past it on every side so cubes
+    // knocked over the edge stay visible instead of being clipped (the root doesn't clip either).
+    const w = root.clientWidth, h = root.clientHeight;
+    dpr = devicePixelRatio || 1;
+    P = Math.max(2, Math.min(w / (cols + 0.6), h / (GH + 0.6)));
+    const bleed = Math.ceil(BLEED * P);
+    cssW = w + 2 * bleed; cssH = h + 2 * bleed;
+    Object.assign(canvas.style, { left: `${-bleed}px`, top: `${-bleed}px`, width: `${cssW}px`, height: `${cssH}px` });
     canvas.width = Math.max(1, Math.round(cssW * dpr));
     canvas.height = Math.max(1, Math.round(cssH * dpr));
-    P = Math.max(2, Math.min(cssW / (cols + 0.6), cssH / (GH + 0.6)));
-    ox = (cssW - cols * P) / 2;
-    oy = (cssH - GH * P) / 2;
+    ox = bleed + (w - cols * P) / 2;
+    oy = bleed + (h - GH * P) / 2;
     for (const sl of slots) {
       sl.p = sl.small ? P * SMALL : P;
       sl.x0 = ox + sl.col * P;
@@ -164,8 +170,8 @@ export function mount(root, ctx) {
     // Date: top of the side column, two short mono lines, scaled with the digits.
     const sideX = ox + (mainCols + SIDE_SEP) * P;
     dateEl.hidden = !showDate || !side;
-    dateEl.style.left = `${sideX}px`;
-    dateEl.style.top = `${oy}px`;
+    dateEl.style.left = `${sideX - bleed}px`; // the date is positioned in the root, not the canvas
+    dateEl.style.top = `${oy - bleed}px`;
     dateEl.style.width = `${SIDE_W * P}px`;
     dateEl.style.fontSize = `${Math.max(13, P * 1.6)}px`;
     // Unlit cells never move: paint them once into an offscreen canvas and blit it per frame
@@ -322,8 +328,10 @@ export function mount(root, ctx) {
     kick();
   }
   function onLeave() { field = null; lastMove = null; kick(); }
-  canvas.addEventListener("pointermove", onMove);
-  canvas.addEventListener("pointerleave", onLeave);
+  // Listen on the root, not the canvas: the canvas overhangs neighbouring widgets and must not
+  // take their mouse input (it has pointer-events: none). Coordinates still map to the canvas.
+  root.addEventListener("pointermove", onMove);
+  root.addEventListener("pointerleave", onLeave);
 
   // ------------------------------------------------------------ clock
   const wdFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
@@ -355,7 +363,7 @@ export function mount(root, ctx) {
   // Mood change: new token colours; layout() repaints the unlit cells and the cubes.
   ctx.onLookChange?.(() => { readColours(); layout(); });
   const ro = new ResizeObserver(() => layout());
-  ro.observe(canvas);
+  ro.observe(root);
   tick(false);
 
   return {
@@ -363,8 +371,8 @@ export function mount(root, ctx) {
       clearTimeout(timer);
       cancelAnimationFrame(raf);
       ro.disconnect();
-      canvas.removeEventListener("pointermove", onMove);
-      canvas.removeEventListener("pointerleave", onLeave);
+      root.removeEventListener("pointermove", onMove);
+      root.removeEventListener("pointerleave", onLeave);
     },
   };
 }
