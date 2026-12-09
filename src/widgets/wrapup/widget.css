@@ -1,6 +1,23 @@
 /* Hidden (.bare, empty) most of the day; a small card at wrap-up time and on the next morning. */
-.root { display: flex; flex-direction: column; gap: 8px; }
+.root { display: flex; flex-direction: column; gap: 6px; }
+.title { margin-bottom: 2px; padding-right: 36px; }
 .label { font-size: 15px; color: var(--ink-2); }
-.note { font-size: 17px; color: var(--ink-1); overflow: hidden; display: -webkit-box;
+.label.ask { font-size: 22px; font-weight: 800; color: var(--ink-1); line-height: 1.2; }
+.sub { font-size: 15px; color: var(--ink-2); }
+.note { font-size: 18px; font-weight: 700; color: var(--ink-1); overflow: hidden; display: -webkit-box;
         -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.actions { margin-top: auto; display: flex; gap: 8px; justify-content: flex-end; }
+.actions { margin-top: auto; display: flex; gap: 10px; justify-content: flex-end; }
+
+/* A mug in the corner; at Gentle/Lively a wisp of steam rises from it (transform/opacity only). */
+.mug { position: absolute; right: 20px; top: 14px; font: 26px/1 "Segoe UI Emoji", sans-serif; }
+.mug::after {
+  content: ""; position: absolute; left: 9px; top: -14px; width: 6px; height: 14px;
+  border-radius: 50%; border-left: 2px solid var(--ink-3);
+  opacity: 0;
+  animation: steam 3s ease-in-out infinite; animation-play-state: var(--ambient-state);
+}
+@keyframes steam {
+  0% { transform: translateY(4px); opacity: 0; }
+  40% { opacity: calc(0.6 * var(--ambient-on)); }
+  100% { transform: translateY(-10px) scaleX(1.6); opacity: 0; }
+}

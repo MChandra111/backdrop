@@ -249,6 +249,7 @@ export function mount(root, ctx) {
       : s.status === "idle" ? (s.setDone ? "Set done" : "Ready") : label;
     root.classList.toggle("break", kind !== "focus" && s.status !== "idle");
     root.classList.toggle("idle", s.status === "idle");
+    root.classList.toggle("running", s.status === "running"); // the dial breathes (CSS)
     renderDots();
     const n = s.day === dayKey(now()) ? s.count : 0;
     today.textContent = n === 1 ? "1 pomodoro today" : `${n} pomodoros today`;

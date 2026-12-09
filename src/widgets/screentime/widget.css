@@ -1,15 +1,15 @@
 .root { display: flex; flex-direction: column; }
 .header { display: flex; justify-content: space-between; align-items: baseline; }
-.total { font: 500 20px var(--font-num); color: var(--ink-1); }
-.paused { font-size: 13px; color: var(--warn); margin-bottom: 6px; }
-ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 9px; overflow: hidden; }
-li .row { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
-li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-1); }
-li .time { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.bar { position: relative; height: 5px; margin-top: 4px; border-radius: 1px; background: var(--rail); }
-.fill { height: 100%; border-radius: 1px; background: var(--rail-fill); }
-.limit { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink-1); }
+.total { font: 800 24px var(--font-num); font-variant-numeric: tabular-nums; color: var(--ink-1); }
+.paused { font-size: 14px; font-weight: 700; color: var(--danger-ink); margin-bottom: 6px; }
+ul { list-style: none; margin: 2px 0 0; padding: 0; display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+li .row { display: flex; justify-content: space-between; gap: 8px; font-size: 15px; }
+li .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-1); font-weight: 600; }
+li .time { font-size: 14px; color: var(--ink-2); white-space: nowrap; }
+.bar { position: relative; height: 10px; margin-top: 4px; border-radius: 5px; background: var(--rail); }
+.fill { height: 100%; border-radius: 5px; background: var(--rail-fill); }
+.limit { position: absolute; top: -3px; bottom: -3px; width: 3px; border-radius: 2px; background: var(--ink-2); }
 li.limited .fill { background: var(--warn); }
 li.over .fill { background: var(--danger); }
-li.over .time { color: var(--danger); }
-li.empty { font-size: 13px; color: var(--ink-2); }
+li.over .time { color: var(--danger-ink); }
+li.empty { font-size: 14px; color: var(--ink-2); }

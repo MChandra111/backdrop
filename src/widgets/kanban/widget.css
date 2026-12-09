@@ -1,18 +1,19 @@
-.root { padding: 12px; }
-.board { display: flex; gap: 10px; height: 100%; }
+.root { padding: 16px; }
+.board { display: flex; gap: 12px; height: 100%; }
 
-.col { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: var(--radius);
-       background: var(--fill-1); border: 1px solid transparent; padding: 8px; }
+.col { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 18px;
+       background: var(--fill-1); border: 1.5px solid transparent; padding: 10px; }
 .col.over { border-color: var(--accent); background: var(--accent-soft); }
-.col.doing.full .meta { color: var(--warn); }
+.col.doing.full .meta { background: color-mix(in srgb, var(--warn) 35%, transparent); }
 
-.head { display: flex; align-items: center; gap: 6px; min-height: 26px; }
-.name { font: 500 13px var(--font-num); text-transform: lowercase; letter-spacing: 0.02em; color: var(--ink-2); }
-.meta { font: 500 13px var(--font-num); color: var(--ink-2); margin-left: auto; }
-.add { padding: 0 0.55em; font-size: 16px; line-height: 1.4; }
+.head { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.name { font: 800 16px var(--font-ui); color: var(--ink-2); }
+.meta { font: 700 14px var(--font-ui); font-variant-numeric: tabular-nums; color: var(--ink-2); margin-left: auto;
+        padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); }
+.add { padding: 0 0.6em; font-size: 17px; line-height: 1.4; }
 
-/* WIP refusal: the Doing column shakes, turns red and says why for a moment. */
-.hint { display: none; font-size: 13px; color: var(--danger); margin: 2px 0 4px; }
+/* WIP refusal: the Doing column shakes, turns peach and says why for a moment. */
+.hint { display: none; font-size: 14px; font-weight: 700; color: var(--danger-ink); margin: 2px 0 4px; }
 .col.refused { border-color: var(--danger); animation: shake 0.4s; }
 .col.refused .hint { display: block; }
 @keyframes shake {
@@ -21,13 +22,15 @@
   40%, 80% { transform: translateX(5px); }
 }
 
-.cards { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-.empty { font-size: 13px; color: var(--ink-3); padding: 6px 2px; }
+.cards { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.empty { font-size: 14px; color: var(--ink-3); padding: 6px 2px; }
 
-.card { position: relative; padding: 8px 10px; border-radius: 2px; font-size: 14px; line-height: 1.35; color: var(--ink-1);
-        background: var(--fill-2); border: 1px solid var(--card-edge); cursor: grab; }
-.card:hover { background: var(--fill-3); }
-.col.doing .card { border-left: 3px solid var(--accent); }
+/* Paper notes with a springy tilt under the mouse (off at Still / battery saver via --card-lift). */
+.card { position: relative; padding: 10px 12px; border-radius: var(--radius-sm); font-size: 15px; line-height: 1.35;
+        color: var(--ink-1); background: var(--fill-2); box-shadow: 0 2px 0 var(--card-edge); cursor: grab;
+        transition: transform 0.35s cubic-bezier(0.3, 1.8, 0.5, 1); }
+.card:hover { transform: var(--card-lift, none) scale(1.01); }
+.col.doing .card { background: var(--doing); }
 .card.lifted { opacity: 0.35; }
 .col.done .card .text { color: var(--ink-3); text-decoration: line-through; }
 .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
@@ -36,14 +39,15 @@
 /* ◀ ▶ ✎ × appear on hover: the click alternative to dragging. */
 .actions { display: none; gap: 4px; margin-top: 6px; }
 .card:hover .actions { display: flex; }
-.actions button { padding: 0 0.55em; font-size: 13px; line-height: 1.6; }
+.actions button { padding: 0 0.6em; font-size: 13px; line-height: 1.7; }
 .actions .del { margin-left: auto; }
 
-.ghost { position: absolute; z-index: 5; pointer-events: none; padding: 8px 10px; border-radius: 2px;
-         font-size: 14px; background: var(--card-solid); border: 1px solid var(--accent);
-         box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ghost { position: absolute; z-index: 5; pointer-events: none; padding: 10px 12px; border-radius: var(--radius-sm);
+         font-size: 15px; color: var(--ink-1); background: var(--card-solid); border: 1.5px solid var(--accent);
+         box-shadow: 0 8px 20px var(--shadow); box-sizing: border-box; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
-.toast { position: absolute; left: 12px; right: 12px; bottom: 10px; display: flex; align-items: center; gap: 10px;
-         padding: 6px 10px; border-radius: var(--radius); background: var(--card-solid); border: 1px solid var(--card-edge); font-size: 13px; }
+.toast { position: absolute; left: 14px; right: 14px; bottom: 12px; display: flex; align-items: center; gap: 10px;
+         padding: 6px 8px 6px 14px; border-radius: 999px; background: var(--card-solid); border: 1px solid var(--card-edge);
+         box-shadow: 0 6px 16px var(--shadow); font-size: 14px; }
 .toast[hidden], .ghost[hidden] { display: none; }
 .toast span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
