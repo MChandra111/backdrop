@@ -16,6 +16,9 @@ manifest.json:
   "id": "timer", "name": "Pomodoro", "entry": "widget.js", "style": "widget.css",
   "defaultSize": { "w": 3, "h": 2 },          // grid cells (96 CSS px + 12 px gap)
   "defaultEnabled": true,                       // on new monitors
+  "placement": "topLeft",                       // optional: auto-place from the top-left corner
+                                                //   (default: right of the first third, clear of desktop icons)
+  "hidden": false,                              // optional: true keeps it in the build but offers it nowhere
   "settings": [ { "key": "defaultMinutes", "label": "Countdown minutes",
                   "type": "number", "default": 25, "help": "tooltip" } ]   // string | number | boolean
 }
@@ -29,8 +32,10 @@ instance; each call replaces the instance's alarms — see timer/ for a chain of
 `prompt(title, placeholder) → Promise<string | null>` (a one-line text input dialog shown by the
 host — the only way to get typed text, see kanban/; null when cancelled or empty, ≤ 200 chars),
 `mood` ("sunroom" | "dusk") + `motion` ("still" | "gentle" | "lively") + `onLookChange(fn)` (only for
-colours drawn in code, e.g. cubeclock's canvas — CSS tokens switch by themselves), and
-`ripple(x, y)` (a one-shot ripple across the wallpaper from a page point; skipped at Still / saver).
+colours drawn in code, e.g. cubeclock's canvas — CSS tokens switch by themselves), 
+`ripple(x, y)` (a one-shot ripple across the wallpaper from a page point; skipped at Still / saver), and
+`onFolders(fn)` + `requestFolders()` + `openFolder(slot)` (the folder tiles' slots from Settings → Folders:
+`[{slot, name, set, available}]`; paths never reach the page — see folder-shared/).
 
 Rules: plain JS, no build step; no network; keep idle CPU at zero (timers only while something
 changes, coarser when `ctx.powerSaver`). Keyboard input is not forwarded to the wallpaper — mouse only.
@@ -43,5 +48,7 @@ rounded panel, `.title` the heading with its dot, pill `button`/`button.primary`
 tabular digits). Ambient animation: set `animation-play-state: var(--ambient-state)` (paused at
 Still and under battery saver) and transform/opacity only.
 Text no smaller than 13px.
+A folder without a manifest.json (e.g. folder-shared/) is not a widget: use it for code several widgets
+import (`import … from "../folder-shared/tile.js"`).
 A widget that only matters at certain times can hide itself between them: toggle `.bare` on `.root`
 and leave it empty (see wrapup/); in "Edit layout" its outline and name still show.

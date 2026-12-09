@@ -112,14 +112,15 @@ Calendar widget (read-only Google / Microsoft Graph events, OAuth + DPAPI tokens
 by the owner on 2026-12-08 ("never busy enough to need a calendar view"). Re-add as a phase if wanted.
 
 ## Phase 9 — Folder shortcuts
-Folders at the top left of the wallpaper that open folders in File Explorer. Items are refined by
-the session that builds it.
-- [ ] `folders` widget, placed top left by default: one cozy folder tile per entry (icon + name)
-- [ ] Click opens the folder in File Explorer via the host (page sends a path id, never a raw path to run)
-- [ ] Settings: add (folder picker), rename, reorder and remove entries; saved in config.json
-- [ ] Missing or unreachable folder (unplugged drive, network share) shows greyed out, no crash
-- [ ] Decide with the owner: Windows desktop icons also sit top left — hide them, move the widget, or keep both
-- [ ] Owner confirms on screen
+Folders at the top left of the wallpaper that open folders in File Explorer.
+- [x] Owner's design (revised mid-phase from one list widget): fixed separate 1×1 tiles `folder-1…5`, each
+      movable on its own, no card, the icon fills the cell; icons hardcoded per slot
+- [x] Photos (camera), Music (music note), Work (code); folder-4/5 kept but hidden (manifest `"hidden"`)
+- [x] Click opens the folder in File Explorer via the host (page sends a slot number, never a path)
+- [x] Settings → Folders: name + Browse…/Clear per slot; same folders on every monitor (Display 1 for now)
+- [x] Missing or unreachable folder shows greyed out (1.5 s check timeout), empty slot faint; no crash
+- [x] Desktop icons: kept, may overlap the tiles (owner's call)
+- [x] Owner confirms on screen (unplugged-drive grey-out not separately watched)
 
 <!-- The owner has more phases to add between here and Phase Z. -->
 
