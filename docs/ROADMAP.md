@@ -89,14 +89,15 @@ Clock digits built from small cubes that move and shake when the mouse passes ov
 
 ## Phase 7c — Cozy look (supersedes "Instrument")
 The dark Instrument look felt numbing; the owner picked a warm, gently animated mockup.
-- [ ] Bundled Nunito (OFL) replaces JetBrains Mono / IBM Plex Sans
-- [ ] Two moods: Sunroom (cream, teal, butter) and Dusk (deep teal, cream, lamp yellow); Auto by time of day
-- [ ] Motion levels Still / Gentle / Lively; CSS transform/opacity only; frozen under battery saver and while paused
-- [ ] Scene behind the grid: sun, drifting clouds, hills, motes (fireflies at Dusk)
-- [ ] Design tokens re-pointed per mood; rounded 24px cards, pill buttons, soft shadows
-- [ ] Every widget restyled (cube clock, clock, Pomodoro, Kanban, Screen time, Wrap-up)
-- [ ] WinForms windows follow the mood (Settings incl. new Look section, pause dialog, prompt, block overlay)
-- [ ] Owner confirms on screen; idle CPU < 1% at Still, Gentle measured
+- [x] Bundled Nunito (OFL) replaces JetBrains Mono / IBM Plex Sans
+- [x] Two moods: Sunroom (cream, teal, butter) and Dusk (deep teal, cream, lamp yellow); Auto by time of day
+- [x] Motion levels Still / Gentle / Lively; CSS transform/opacity only; frozen under battery saver and while paused
+- [x] Scene behind the grid: sun, drifting clouds, hills, motes (fireflies at Dusk)
+- [x] Design tokens re-pointed per mood; rounded 24px cards, pill buttons, soft shadows
+- [x] Every widget restyled (cube clock, clock, Pomodoro, Kanban, Screen time, Wrap-up)
+- [x] WinForms windows follow the mood (Settings incl. new Look section, pause dialog, prompt, block overlay)
+- [x] Owner confirms on screen (moods, motion levels, saver freeze, edit mode, widgets, windows); CPU figures not recorded
+- [x] Owner feedback in the phase: Kanban sparkles + wallpaper ripple on "done", Pomodoro tomato instead of digits, cube clock no longer snaps home mid-hover or clips at the edge
 
 ## Phase 8 — Websites
 - [ ] MV3 extension (Chrome/Edge) reports active-tab domain over localhost WebSocket + shared secret
