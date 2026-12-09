@@ -6,8 +6,9 @@
 // slot's state after requestFolders(), each time the desktop comes to the front and after Settings
 // is saved. Nothing runs in between.
 
-export function mountFolder(root, ctx, slot) {
+export function mountFolder(root, ctx, slot, defaultName = `Folder ${slot}`) {
   let item = { slot, name: "", set: false, available: false };
+  root.classList.add("bare"); // no card: the icon is the tile
 
   const tile = document.createElement("button");
   tile.className = "tile";
@@ -28,11 +29,11 @@ export function mountFolder(root, ctx, slot) {
   });
 
   function draw() {
-    name.textContent = item.set ? item.name : `Folder ${slot}`;
+    name.textContent = item.name || defaultName;
     tile.classList.toggle("unset", !item.set);
     tile.classList.toggle("missing", item.set && !item.available);
     tile.title = !item.set
-      ? `Folder ${slot}: pick a folder in Settings → Folders`
+      ? `${defaultName}: pick a folder in Settings → Folders`
       : item.available ? `Open ${item.name}` : `${item.name}: not reachable right now`;
   }
 

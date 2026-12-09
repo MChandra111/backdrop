@@ -6,5 +6,6 @@
   "defaultSize": { "w": 1, "h": 1 },
   "defaultEnabled": false,
   "placement": "topLeft",
+  "hidden": true,
   "settings": []
 }

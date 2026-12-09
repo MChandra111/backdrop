@@ -1,4 +1,5 @@
-/* A folder tile: one grid cell, the slot's icon over its name. Imported by each folder-N/widget.css. */
+/* A folder tile: no card (.root.bare), just the slot's icon filling the grid cell over its name.
+   Imported by each folder-N/widget.css. */
 .root { padding: 0; }
 
 .tile {
@@ -7,28 +8,32 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 6px;
-  border-radius: var(--radius);
-  background: transparent;
-  font: 700 13px var(--font-ui);
+  gap: 2px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  font: 800 13px var(--font-ui);
+  color: var(--ink-1);
+  /* A soft halo in the card colour keeps the name readable over the sky, hills or clouds. */
+  text-shadow: 0 0 6px var(--card), 0 0 2px var(--card);
 }
-.tile:hover { background: var(--accent-soft); }
+.tile:hover { background: none; }
 
 .ico {
-  width: 48px;
-  height: 48px;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  object-fit: contain;
   pointer-events: none;
+  filter: drop-shadow(0 4px 6px var(--shadow));
   transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
 }
-.tile:hover .ico { transform: translateY(-2px) rotate(-4deg); }
+.tile:hover .ico { transform: translateY(-3px) rotate(-3deg); }
 
 .name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* No folder assigned: faint but visible. */
 .tile.unset { opacity: 0.4; cursor: default; }
-.tile.unset:hover { background: transparent; }
 .tile.unset:hover .ico { transform: none; }
 
 /* Not reachable (unplugged drive, network share): greyed, still clickable to look again. */

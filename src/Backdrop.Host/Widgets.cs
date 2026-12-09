@@ -36,6 +36,8 @@ internal sealed class WidgetManifest
     /// <summary>Where the page auto-places it: null = right of the first third (clear of desktop
     /// icons), "topLeft" = from the top-left corner.</summary>
     public string? Placement { get; set; }
+    /// <summary>Kept in the build but not offered anywhere (e.g. folder tiles saved for later).</summary>
+    public bool Hidden { get; set; }
     public List<WidgetSettingSpec> Settings { get; set; } = [];
 
     /// <summary>URL path of the entry module under the page's origin.</summary>
@@ -77,14 +79,17 @@ internal sealed class FolderSlot
 
     public bool IsSet => Path.Length > 0;
 
-    /// <summary>Trimmed, capped name; falls back to the folder's own name (or the drive, e.g. "D:\").</summary>
-    public static string CleanName(string? name, string path)
+    /// <summary>Each slot's name when none is typed; they go with the hardcoded icons
+    /// (folder-1 camera, folder-2 music note, folder-3 code).</summary>
+    public static readonly string[] DefaultNames = ["Photos", "Music", "Work", "Folder 4", "Folder 5"];
+
+    /// <summary>Trimmed, capped name; falls back to the slot's default name (index 0-based).</summary>
+    public static string CleanName(string? name, int index)
     {
         string n = (name ?? "").Trim();
-        if (n.Length == 0 && path.Length > 0)
+        if (n.Length == 0)
         {
-            n = System.IO.Path.GetFileName(path.TrimEnd('\\', '/'));
-            n = n.Length > 0 ? n : path;
+            n = DefaultNames[index];
         }
 
         return n.Length > MaxNameLength ? n[..MaxNameLength] : n;
@@ -95,8 +100,7 @@ internal sealed class FolderSlot
         Enumerable.Range(0, Count).Select(i =>
         {
             var s = list is not null && i < list.Count ? list[i] : null;
-            string path = (s?.Path ?? "").Trim();
-            return new FolderSlot { Path = path, Name = CleanName(s?.Name, path) };
+            return new FolderSlot { Path = (s?.Path ?? "").Trim(), Name = CleanName(s?.Name, i) };
         }).ToList();
 
     /// <summary>"folder-3" → 3; anything else → null.</summary>
@@ -158,7 +162,12 @@ internal sealed class WidgetCatalog
                     continue;
                 }
 
-                found[m!.Id] = m;
+                if (m!.Hidden)
+                {
+                    continue; // as if absent: Settings won't list it and saved placements are dropped
+                }
+
+                found[m.Id] = m;
             }
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {
