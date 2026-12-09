@@ -1,9 +1,9 @@
 {
-  "id": "folders",
-  "name": "Folders",
+  "id": "folder-1",
+  "name": "Folder 1",
   "entry": "widget.js",
   "style": "widget.css",
-  "defaultSize": { "w": 2, "h": 4 },
+  "defaultSize": { "w": 1, "h": 1 },
   "defaultEnabled": false,
   "placement": "topLeft",
   "settings": []

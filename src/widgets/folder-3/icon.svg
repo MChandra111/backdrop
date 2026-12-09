@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><!-- placeholder icon for folder 3; replace with the chosen one -->
+  <path d="M5 12a4 4 0 0 1 4-4h10l4 4h16a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="#e07a5f"/>
+  <path d="M5 18h38v18a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" fill="#000" fill-opacity=".08"/>
+  <text x="24" y="34" text-anchor="middle" font-family="Segoe UI, sans-serif" font-weight="700" font-size="14" fill="#fff">3</text>
+</svg>

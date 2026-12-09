@@ -59,33 +59,29 @@ internal sealed class WidgetPlacement
 internal sealed class MonitorLayout
 {
     public List<WidgetPlacement> Widgets { get; set; } = [];
-
-    /// <summary>Folder shortcuts shown by this monitor's "folders" widget (Settings → Folders).</summary>
-    public List<FolderShortcut> Folders { get; set; } = [];
 }
 
-/// <summary>One folder tile. The page only ever sees Id and Name; the path stays in the host.</summary>
-internal sealed class FolderShortcut
+/// <summary>
+/// One of the fixed folder tiles (widgets folder-1 … folder-5, each with its own icon). Slot N of
+/// config "folders" belongs to widget folder-N. The page only ever sees the slot number and name;
+/// the path stays in the host. Path "" = not assigned yet (the tile shows faint).
+/// </summary>
+internal sealed class FolderSlot
 {
-    public const int MaxPerMonitor = 24;
+    public const int Count = 5;
     public const int MaxNameLength = 40;
+    public const string WidgetPrefix = "folder-";
 
-    public string Id { get; set; } = "";
     public string Name { get; set; } = "";
     public string Path { get; set; } = "";
 
-    public static FolderShortcut Create(string path, string? name = null) => new()
-    {
-        Id = Guid.NewGuid().ToString("N")[..8],
-        Path = path,
-        Name = CleanName(name, path),
-    };
+    public bool IsSet => Path.Length > 0;
 
     /// <summary>Trimmed, capped name; falls back to the folder's own name (or the drive, e.g. "D:\").</summary>
     public static string CleanName(string? name, string path)
     {
         string n = (name ?? "").Trim();
-        if (n.Length == 0)
+        if (n.Length == 0 && path.Length > 0)
         {
             n = System.IO.Path.GetFileName(path.TrimEnd('\\', '/'));
             n = n.Length > 0 ? n : path;
@@ -94,25 +90,19 @@ internal sealed class FolderShortcut
         return n.Length > MaxNameLength ? n[..MaxNameLength] : n;
     }
 
-    /// <summary>Hand-edited config can hold anything: drop empty paths and duplicate ids, cap the count.</summary>
-    public static List<FolderShortcut> Normalize(List<FolderShortcut>? list)
-    {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        var result = new List<FolderShortcut>();
-        foreach (var f in list ?? [])
+    /// <summary>Always exactly <see cref="Count"/> slots (hand-edited JSON can hold anything).</summary>
+    public static List<FolderSlot> Normalize(List<FolderSlot>? list) =>
+        Enumerable.Range(0, Count).Select(i =>
         {
-            if (f is null || string.IsNullOrWhiteSpace(f.Path) || result.Count >= MaxPerMonitor)
-            {
-                continue;
-            }
+            var s = list is not null && i < list.Count ? list[i] : null;
+            string path = (s?.Path ?? "").Trim();
+            return new FolderSlot { Path = path, Name = CleanName(s?.Name, path) };
+        }).ToList();
 
-            string id = string.IsNullOrWhiteSpace(f.Id) || !seen.Add(f.Id) ? Create(f.Path).Id : f.Id;
-            seen.Add(id);
-            result.Add(new FolderShortcut { Id = id, Path = f.Path.Trim(), Name = CleanName(f.Name, f.Path.Trim()) });
-        }
-
-        return result;
-    }
+    /// <summary>"folder-3" → 3; anything else → null.</summary>
+    public static int? SlotOfWidget(string widgetId) =>
+        widgetId.StartsWith(WidgetPrefix, StringComparison.Ordinal)
+        && int.TryParse(widgetId.AsSpan(WidgetPrefix.Length), out int n) && n is >= 1 and <= Count ? n : null;
 }
 
 /// <summary>

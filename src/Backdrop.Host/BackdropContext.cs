@@ -535,7 +535,7 @@ internal sealed class BackdropContext : ApplicationContext
                     PushFolders(msg.Source);
                     break;
                 case "folder-open":
-                    OpenFolder(msg.Source, msg.Root.GetProperty("id").GetString() ?? "");
+                    OpenFolder(msg.Source, msg.Root);
                     break;
                 default:
                     Log.Info($"Unknown page message '{msg.Type}' from {msg.Source.Monitor.DeviceName}.");
@@ -557,20 +557,20 @@ internal sealed class BackdropContext : ApplicationContext
         }
     }
 
-    /// <summary>{type:"folders"} to one page: its monitor's folder list with availability. Skipped
-    /// when that monitor has no folders widget. Checks run off the UI thread; if a newer push for the
-    /// same monitor starts meanwhile, the older (possibly stale) answer is dropped.</summary>
+    /// <summary>{type:"folders"} to one page: every folder slot with availability. Skipped when that
+    /// monitor shows no folder tile. Checks run off the UI thread; if a newer push for the same
+    /// monitor starts meanwhile, the older (possibly stale) answer is dropped.</summary>
     private async void PushFolders(WallpaperWindow window)
     {
         var layout = _config.FindLayout(window.Monitor.Id);
-        if (layout is null || !layout.Widgets.Any(p => p.WidgetId == "folders"))
+        if (layout is null || !layout.Widgets.Any(p => FolderSlot.SlotOfWidget(p.WidgetId) is not null))
         {
             return;
         }
 
         string monitorId = window.Monitor.Id;
         int generation = _folderPushes[monitorId] = _folderPushes.GetValueOrDefault(monitorId) + 1;
-        var snapshot = layout.Folders.ToList(); // Settings may replace the list while we wait
+        var snapshot = _config.Folders.ToList(); // Settings may replace the list while we wait
         object payload = await FolderShortcuts.PayloadAsync(snapshot); // resumes on the UI thread
         if (_folderPushes.GetValueOrDefault(monitorId) == generation
             && _windows.TryGetValue(monitorId, out var current) && current == window && !window.IsDisposed)
@@ -579,24 +579,25 @@ internal sealed class BackdropContext : ApplicationContext
         }
     }
 
-    /// <summary>{type:"folder-open", id} — only ids from the sending monitor's own list are honoured.</summary>
-    private async void OpenFolder(WallpaperWindow window, string id)
+    /// <summary>{type:"folder-open", slot: 1…5} — the page names a slot, never a path.</summary>
+    private async void OpenFolder(WallpaperWindow window, JsonElement root)
     {
-        var folder = _config.FindLayout(window.Monitor.Id)?.Folders.FirstOrDefault(f => f.Id == id);
-        if (folder is null)
+        int slot = root.TryGetProperty("slot", out var s) && s.ValueKind == JsonValueKind.Number && s.TryGetInt32(out int n) ? n : 0;
+        if (slot is < 1 or > FolderSlot.Count || !_config.Folders[slot - 1].IsSet)
         {
-            Log.Info($"folder-open: unknown id '{(id.Length > 20 ? id[..20] : id)}' from {window.Monitor.DeviceName}.");
+            Log.Info($"folder-open: slot {slot} invalid or unassigned (from {window.Monitor.DeviceName}).");
             return;
         }
 
-        if (await FolderShortcuts.IsAvailableAsync(folder.Path))
+        string path = _config.Folders[slot - 1].Path;
+        if (await FolderShortcuts.IsAvailableAsync(path))
         {
-            bool ok = FolderShortcuts.Open(folder.Path);
-            Log.Info($"folder-open '{folder.Id}': {(ok ? "opened" : "failed")}.");
+            bool ok = FolderShortcuts.Open(path);
+            Log.Info($"folder-open slot {slot}: {(ok ? "opened" : "failed")}.");
         }
         else
         {
-            Log.Info($"folder-open '{folder.Id}': not reachable.");
+            Log.Info($"folder-open slot {slot}: not reachable.");
         }
 
         PushFolders(window); // the tile's greyed state follows what we just found
@@ -830,10 +831,7 @@ internal sealed class BackdropContext : ApplicationContext
             }
         }
 
-        foreach (var (monitorId, folders) in result.Folders)
-        {
-            _config.LayoutFor(monitorId, _catalog).Folders = FolderShortcut.Normalize(folders);
-        }
+        _config.Folders = FolderSlot.Normalize(result.Folders);
     }
 
     private void DisposeAllWindows()

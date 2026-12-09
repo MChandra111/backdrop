@@ -47,6 +47,14 @@ function hostPrompt(title, placeholder) {
   });
 }
 
+// The five folder tiles mount at about the same time and each asks for the list; one request
+// (one round of folder checks in the host) answers them all.
+let foldersRequestTimer = 0;
+function requestFolders() {
+  if (foldersRequestTimer) return;
+  foldersRequestTimer = setTimeout(() => { foldersRequestTimer = 0; send({ type: "folders-request" }); }, 50);
+}
+
 // ---------------------------------------------------------------- scene
 
 // Light motes (fireflies at Dusk): created once, then pure CSS. Positions are fixed (no randomness)
@@ -190,12 +198,12 @@ function makeContext(spec, entry) {
     /** Ask the user for one line of text in a small host dialog → Promise<string | null>
      *  (null = cancelled or empty; at most 200 chars). The wallpaper gets no keyboard input. */
     prompt(title, placeholder = "") { return hostPrompt(title, placeholder); },
-    /** Called with [{id, name, available}] — this monitor's folder tiles (Settings → Folders) —
-     *  after requestFolders(), when the desktop comes to the front and after Settings is saved. */
+    /** Called with [{slot, name, set, available}] for all folder slots (Settings → Folders) after
+     *  requestFolders(), when the desktop comes to the front and after Settings is saved. */
     onFolders(fn) { entry.folderListeners.add(fn); },
-    requestFolders() { send({ type: "folders-request" }); },
-    /** Open a folder tile in File Explorer by its id (the host keeps the paths). */
-    openFolder(id) { send({ type: "folder-open", id: String(id) }); },
+    requestFolders,
+    /** Open folder slot 1…5 in File Explorer (the host keeps the paths). */
+    openFolder(slot) { send({ type: "folder-open", slot: Number(slot) }); },
   };
 }
 

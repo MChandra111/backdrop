@@ -8,7 +8,7 @@ internal sealed record WidgetChoice(string WidgetId, Dictionary<string, JsonElem
 /// <summary>What the Settings dialog changed. Widgets: monitor id → enabled widgets.</summary>
 internal sealed record SettingsResult(
     MonitorSelection Monitors, Dictionary<string, List<WidgetChoice>> Widgets, List<UsageRule> Rules,
-    BreakSettings Breaks, AppearanceSettings Appearance, Dictionary<string, List<FolderShortcut>> Folders);
+    BreakSettings Breaks, AppearanceSettings Appearance, List<FolderSlot> Folders);
 
 /// <summary>
 /// Settings window. Unlike every other Backdrop window this is a normal top-level window (taskbar
@@ -119,7 +119,7 @@ internal sealed partial class SettingsForm : Form
         var lookPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill, Visible = false };
         lookPage.Controls.Add(BuildLookPanel(config.Appearance));
         var foldersPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill, Visible = false };
-        foldersPage.Controls.Add(BuildFoldersPanel());
+        foldersPage.Controls.Add(BuildFoldersPanel(config.Folders));
         pages.Controls.AddRange([wallpaperPage, foldersPage, rulesPage, breaksPage, lookPage]);
 
         var nav = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 12, 0) };
@@ -150,7 +150,6 @@ internal sealed partial class SettingsForm : Form
             : config.Monitors.Selected;
         Populate(monitors, new HashSet<string>(initial, StringComparer.OrdinalIgnoreCase));
         PopulateWidgetMonitors(monitors);
-        PopulateFolderMonitors(monitors);
     }
 
     public event EventHandler<SettingsResult>? Saved;
@@ -174,7 +173,6 @@ internal sealed partial class SettingsForm : Form
 
         Populate(monitors, CheckedIds());
         PopulateWidgetMonitors(monitors);
-        PopulateFolderMonitors(monitors);
     }
 
     private void PopulateWidgetMonitors(IReadOnlyList<MonitorInfo> monitors)

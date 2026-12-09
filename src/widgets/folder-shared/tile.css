@@ -1,0 +1,36 @@
+/* A folder tile: one grid cell, the slot's icon over its name. Imported by each folder-N/widget.css. */
+.root { padding: 0; }
+
+.tile {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: var(--radius);
+  background: transparent;
+  font: 700 13px var(--font-ui);
+}
+.tile:hover { background: var(--accent-soft); }
+
+.ico {
+  width: 48px;
+  height: 48px;
+  pointer-events: none;
+  transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+.tile:hover .ico { transform: translateY(-2px) rotate(-4deg); }
+
+.name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* No folder assigned: faint but visible. */
+.tile.unset { opacity: 0.4; cursor: default; }
+.tile.unset:hover { background: transparent; }
+.tile.unset:hover .ico { transform: none; }
+
+/* Not reachable (unplugged drive, network share): greyed, still clickable to look again. */
+.tile.missing { color: var(--ink-3); }
+.tile.missing .ico { filter: grayscale(1); opacity: 0.45; }

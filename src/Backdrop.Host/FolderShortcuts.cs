@@ -4,8 +4,8 @@ using System.Diagnostics;
 namespace Backdrop.Host;
 
 /// <summary>
-/// Folder tiles (the "folders" widget): availability checks and opening a folder in File Explorer.
-/// The page only knows entry ids; every path comes from config.json, looked up per monitor.
+/// Folder tiles (widgets folder-1 … folder-5): availability checks and opening a folder in File
+/// Explorer. The page only knows slot numbers; every path comes from config.json.
 /// </summary>
 internal static class FolderShortcuts
 {
@@ -33,14 +33,17 @@ internal static class FolderShortcuts
         return winner == check && check.Result;
     }
 
-    /// <summary>{type:"folders", items:[{id, name, available}]} for one monitor's list. Checks run in parallel.</summary>
-    public static async Task<object> PayloadAsync(IReadOnlyList<FolderShortcut> folders)
+    /// <summary>{type:"folders", items:[{slot, name, set, available}]} for all slots (slot 1-based).
+    /// Assigned slots are checked in parallel; unassigned ones aren't checked.</summary>
+    public static async Task<object> PayloadAsync(IReadOnlyList<FolderSlot> slots)
     {
         var started = Stopwatch.StartNew();
-        bool[] available = await Task.WhenAll(folders.Select(f => IsAvailableAsync(f.Path))).ConfigureAwait(false);
-        var items = folders.Select((f, i) => new { id = f.Id, name = f.Name, available = available[i] }).ToList();
-        int missing = available.Count(a => !a);
-        Log.Info($"Folders checked: {folders.Count} in {started.ElapsedMilliseconds} ms" + (missing > 0 ? $", {missing} not reachable." : "."));
+        bool[] available = await Task.WhenAll(slots.Select(s => s.IsSet ? IsAvailableAsync(s.Path) : Task.FromResult(false)))
+            .ConfigureAwait(false);
+        var items = slots.Select((s, i) => new { slot = i + 1, name = s.Name, set = s.IsSet, available = available[i] }).ToList();
+        int missing = slots.Where((s, i) => s.IsSet && !available[i]).Count();
+        Log.Info($"Folders checked: {slots.Count(s => s.IsSet)} set, {started.ElapsedMilliseconds} ms" +
+            (missing > 0 ? $", {missing} not reachable." : "."));
         return new { type = "folders", items };
     }
 
