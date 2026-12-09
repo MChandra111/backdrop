@@ -13,6 +13,9 @@ internal sealed partial class SettingsForm
     private CheckBox _sounds = null!;
     private TrackBar _volume = null!;
 
+    /// <summary>A preview button was clicked: play this cue at this volume (0–100), even unsaved.</summary>
+    public event EventHandler<(Cue Cue, int Volume)>? PreviewSoundRequested;
+
     private Control BuildLookPanel(AppearanceSettings appearance)
     {
         _appearance = appearance;
@@ -55,7 +58,7 @@ internal sealed partial class SettingsForm
     {
         _sounds = new CheckBox
         {
-            Text = "Play a soft chime when a Kanban card is done",
+            Text = "Play sounds: Kanban done, Pomodoro phase ends, break reminders",
             AutoSize = true,
             Checked = appearance.Sounds,
             Margin = new Padding(16, 3, 3, 3),
@@ -81,6 +84,17 @@ internal sealed partial class SettingsForm
         group.Controls.Add(new Label { Text = "Sounds", AutoSize = true, Font = Theme.Ui(10.5f, FontStyle.Bold), Margin = new Padding(3, 3, 3, 4) });
         group.Controls.Add(_sounds);
         group.Controls.Add(volumeRow);
+
+        var previews = new FlowLayoutPanel { FlowDirection = FlowDirection.LeftToRight, AutoSize = true, WrapContents = false, Margin = new Padding(16, 3, 3, 3) };
+        previews.Controls.Add(new Label { Text = "Listen", AutoSize = true, Margin = new Padding(3, 8, 6, 3) });
+        foreach (var (text, cue) in new[] { ("Kanban done", Cue.Done), ("Pomodoro over", Cue.FocusEnd), ("Break over", Cue.BreakEnd), ("Break reminder", Cue.Break) })
+        {
+            var button = new Button { Text = text, AutoSize = true };
+            button.Click += (_, _) => PreviewSoundRequested?.Invoke(this, (cue, _volume.Value));
+            previews.Controls.Add(button);
+        }
+
+        group.Controls.Add(previews);
         return group;
     }
 

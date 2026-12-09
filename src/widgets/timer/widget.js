@@ -129,7 +129,11 @@ export function mount(root, ctx) {
     const list = [];
     let k = s.k, end = s.phaseStart + dur(k);
     while (list.length < MAX_CHAIN) {
-      if (end > now()) { list.push({ at: end, text: endText(k) }); chainEnds.push(end); }
+      if (end > now()) {
+        // Host-played cue (heard under a fullscreen game too): one for focus → break, one for break → focus.
+        list.push({ at: end, text: endText(k), sound: kindOf(k) === "focus" ? "focus-end" : "break-end" });
+        chainEnds.push(end);
+      }
       if (stopAfterSet && endsSet(k)) break;
       k++;
       end += dur(k);

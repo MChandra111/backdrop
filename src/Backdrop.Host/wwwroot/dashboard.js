@@ -3,7 +3,7 @@
 // move/resize widgets in "Edit layout" mode. No framework, no build step.
 //
 // Host → page messages: monitor, power, look, pong, layout, usage, prompt-result, folders.
-// Page → host: ping, layout-save, alarm, usage-request, prompt, folders-request, folder-open.
+// Page → host: ping, layout-save, alarm, sound, usage-request, prompt, folders-request, folder-open.
 
 const webview = window.chrome?.webview;
 const gridEl = document.getElementById("grid");
@@ -17,8 +17,6 @@ const state = {
   powerSaver: false,
   mood: "sunroom",   // "sunroom" | "dusk" (Auto is resolved by the host)
   motion: "gentle",  // "still" | "gentle" | "lively"
-  sounds: true,      // Settings → Look → Sounds
-  volume: 0.6,       // 0…1
   editing: false,
   /** @type {Map<string, {spec: any, el: HTMLElement, instance: any, settingsJson: string, powerListeners: Set<Function>, usageListeners: Set<Function>, lookListeners: Set<Function>}>} */
   widgets: new Map(),
@@ -114,43 +112,6 @@ function ripple(x, y) {
   }
 }
 
-/**
- * A short, soft two-note bell synthesised with Web Audio (no audio file, no network). Each note is
- * a sine plus two quiet inharmonic partials (bell-like ratios) with a fast attack and a long
- * exponential decay. The AudioContext is created on first use and suspended again ~2 s after the
- * last note, so no audio thread keeps running while the wallpaper is idle.
- */
-let audio = null, audioSleep = 0;
-function chime() {
-  if (!state.sounds || state.volume <= 0 || document.hidden) return;
-  try {
-    audio ??= new AudioContext();
-    audio.resume();
-    const t0 = audio.currentTime + 0.02;
-    const out = audio.createGain();
-    out.gain.value = 0.22 * state.volume;
-    out.connect(audio.destination);
-    const DECAY = 1.4;
-    [[783.99, 0], [1174.66, 0.12]].forEach(([freq, at]) => { // G5 then D6
-      [[1, 1], [2.76, 0.18], [5.4, 0.06]].forEach(([ratio, level]) => {
-        const osc = audio.createOscillator(), g = audio.createGain();
-        osc.frequency.value = freq * ratio;
-        const t = t0 + at, decay = DECAY / Math.sqrt(ratio); // higher partials die out sooner
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(level, t + 0.005);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
-        osc.connect(g).connect(out);
-        osc.start(t);
-        osc.stop(t + decay + 0.05);
-      });
-    });
-    clearTimeout(audioSleep);
-    audioSleep = setTimeout(() => audio?.suspend(), (0.12 + DECAY + 0.6) * 1000);
-  } catch (err) {
-    console.error("chime failed", err);
-  }
-}
-
 // ---------------------------------------------------------------- grid geometry
 
 const pitch = () => state.cell + state.gap;
@@ -233,11 +194,11 @@ function makeContext(spec, entry) {
       set(key, value) { localStorage.setItem(prefix + key, JSON.stringify(value)); },
     },
     /** Ask the host for a tray notification at epoch-ms `at` (null cancels), or pass a list
-     *  [{at, text}, …] (≤ 32) to schedule a chain. Each call replaces this instance's alarms.
+     *  [{at, text, sound?}, …] (≤ 32) to schedule a chain; sound: "focus-end" | "break-end". Each call replaces this instance's alarms.
      *  Host-side so they still fire while this page is suspended under a fullscreen app. */
     setAlarm(at, text) {
       if (Array.isArray(at)) {
-        send({ type: "alarm", id: spec.instanceId, alarms: at.map((a) => ({ at: a.at, text: String(a.text ?? "") })) });
+        send({ type: "alarm", id: spec.instanceId, alarms: at.map((a) => ({ at: a.at, text: String(a.text ?? ""), ...(a.sound ? { sound: String(a.sound) } : {}) })) });
       } else {
         send({ type: "alarm", id: spec.instanceId, at, text });
       }
@@ -245,9 +206,8 @@ function makeContext(spec, entry) {
     /** A soft ripple across the wallpaper from page point (x, y) — e.g. a card's centre from
      *  getBoundingClientRect(). Skipped at Still and under battery saver. */
     ripple(x, y) { ripple(x, y); },
-    /** A short soft chime (Web Audio). Skipped when Settings → Look → Sounds is off and while the
-     *  page is hidden; plays at every motion level. */
-    chime() { chime(); },
+    /** The "done" chime, played by the host (Settings → Look → Sounds decides; any motion level). */
+    chime() { send({ type: "sound", cue: "done" }); },
     /** Ask the user for one line of text in a small host dialog → Promise<string | null>
      *  (null = cancelled or empty; at most 200 chars). The wallpaper gets no keyboard input. */
     prompt(title, placeholder = "") { return hostPrompt(title, placeholder); },
@@ -423,8 +383,6 @@ webview?.addEventListener("message", (e) => {
     case "look": {
       const mood = msg.mood === "dusk" ? "dusk" : "sunroom";
       const motion = ["still", "gentle", "lively"].includes(msg.motion) ? msg.motion : "gentle";
-      state.sounds = msg.sounds !== false;
-      state.volume = Number.isFinite(msg.volume) ? Math.min(1, Math.max(0, msg.volume / 100)) : 0.6;
       if (mood === state.mood && motion === state.motion && document.body.dataset.mood) break;
       state.mood = mood;
       state.motion = motion;

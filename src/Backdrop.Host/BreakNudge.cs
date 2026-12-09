@@ -20,6 +20,7 @@ internal sealed class BreakNudge : IDisposable
 
     private readonly Func<bool> _foregroundIsFullscreen;
     private readonly Action<string> _notify;
+    private readonly Action _playSound;
     private readonly System.Windows.Forms.Timer _timer = new();
     private BreakSettings _settings;
     private DateTimeOffset _stretchStart;
@@ -28,8 +29,9 @@ internal sealed class BreakNudge : IDisposable
     private bool _pending;                // a nudge came due during fullscreen
     private bool _idleReset;              // "no input" detected by our own check (see OnTimer)
 
-    public BreakNudge(BreakSettings settings, bool awayNow, Func<bool> foregroundIsFullscreen, Action<string> notify)
+    public BreakNudge(BreakSettings settings, bool awayNow, Func<bool> foregroundIsFullscreen, Action<string> notify, Action playSound)
     {
+        _playSound = playSound;
         _settings = settings;
         _foregroundIsFullscreen = foregroundIsFullscreen;
         _notify = notify;
@@ -76,7 +78,7 @@ internal sealed class BreakNudge : IDisposable
     {
         if (_pending && _awaySince is null && !Fullscreen())
         {
-            Show(DateTimeOffset.UtcNow);
+            Show(DateTimeOffset.UtcNow, sound: false); // the sound already played when it came due
         }
     }
 
@@ -97,7 +99,8 @@ internal sealed class BreakNudge : IDisposable
     private void Arm(TimeSpan? due = null)
     {
         _timer.Stop();
-        if (!_settings.Enabled || _awaySince is not null || _pending)
+        // Still armed while a nudge is held for fullscreen: each repeat plays the sound again.
+        if (!_settings.Enabled || _awaySince is not null)
         {
             return;
         }
@@ -139,8 +142,14 @@ internal sealed class BreakNudge : IDisposable
         }
         else if (fullscreen)
         {
+            // Windows holds toasts back under a fullscreen game, so play the sound now (heard in
+            // the game) and show the toast once fullscreen ends. Counted as a nudge, so the next
+            // sound comes a repeat interval later rather than straight away.
             _pending = true;
-            Log.Info("Breaks: nudge held for fullscreen.");
+            _lastNudge = now;
+            _playSound();
+            Log.Info("Breaks: nudge held for fullscreen (sound played).");
+            Arm();
         }
         else
         {
@@ -148,8 +157,13 @@ internal sealed class BreakNudge : IDisposable
         }
     }
 
-    private void Show(DateTimeOffset now)
+    private void Show(DateTimeOffset now, bool sound = true)
     {
+        if (sound)
+        {
+            _playSound();
+        }
+
         _pending = false;
         _lastNudge = now;
         string text = $"{Duration(now - _stretchStart)} at the screen. {_settings.AwayMinutes} min away resets this.";

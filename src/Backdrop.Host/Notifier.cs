@@ -101,9 +101,10 @@ internal sealed class Notifier
         Registry.CurrentUser.DeleteSubKey($@"Software\Classes\AppUserModelId\{AppId}", throwOnMissingSubKey: false);
 
     /// <param name="tag">Optional: a later toast with the same tag replaces this one (e.g. break nudges).</param>
-    public void Show(string text, NotifyKind kind = NotifyKind.Info, string? tag = null)
+    /// <param name="silent">True when Backdrop plays its own sound for this one (no Windows sound on top).</param>
+    public void Show(string text, NotifyKind kind = NotifyKind.Info, string? tag = null, bool silent = false)
     {
-        if (TryToast(text, kind, tag))
+        if (TryToast(text, kind, tag, silent))
         {
             return;
         }
@@ -111,7 +112,7 @@ internal sealed class Notifier
         _tray.ShowBalloonTip(kind == NotifyKind.Reminder ? 10000 : 8000, AppName, text, ToolTipIcon.Info);
     }
 
-    private bool TryToast(string text, NotifyKind kind, string? tag)
+    private bool TryToast(string text, NotifyKind kind, string? tag, bool silent)
     {
         if (_toasts is null)
         {
@@ -147,7 +148,8 @@ internal sealed class Notifier
                 : "";
             var xml = new XmlDocument();
             xml.LoadXml($"<toast{scenario}><visual><binding template=\"ToastGeneric\">" +
-                        $"<text>{SecurityElement.Escape(text)}</text></binding></visual>{actions}</toast>");
+                        $"<text>{SecurityElement.Escape(text)}</text></binding></visual>{actions}" +
+                        (silent ? "<audio silent=\"true\"/>" : "") + "</toast>");
 
             var toast = new ToastNotification(xml);
             if (!string.IsNullOrEmpty(tag))
