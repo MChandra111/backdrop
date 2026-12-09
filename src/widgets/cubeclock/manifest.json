@@ -3,10 +3,10 @@
   "name": "Cube clock",
   "entry": "widget.js",
   "style": "widget.css",
-  "defaultSize": { "w": 6, "h": 3 },
+  "defaultSize": { "w": 10, "h": 4 },
   "defaultEnabled": false,
   "settings": [
-    { "key": "showSeconds", "label": "Show seconds", "type": "boolean", "default": false,
+    { "key": "showSeconds", "label": "Show seconds", "type": "boolean", "default": true,
       "help": "Seconds animate every second, which costs a little CPU. Always hidden under battery saver." },
     { "key": "showDate", "label": "Show date", "type": "boolean", "default": true },
     { "key": "reaction", "label": "Mouse reaction", "type": "number", "default": 1,

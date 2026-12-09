@@ -1,5 +1,5 @@
-// Cube clock: HH:MM(:SS) in a 5×7 dot-matrix font where every dot is a small shaded square cube on
-// one <canvas>. The cursor pushes nearby cubes away, a fast sweep shakes and tumbles them, and springs
+// Cube clock: HH:MM(:SS) in a 5×7 dot-matrix font where every dot is a 2×2 block of small
+// bevelled square cubes on one <canvas>. The cursor pushes nearby cubes away, a fast sweep shakes and tumbles them, and springs
 // pull them home. When a digit changes, its cubes fly to their new cells (or pop / snap).
 //
 // Idle cost: requestAnimationFrame runs only while some cube is still moving and stops once all
@@ -22,12 +22,16 @@ const FONT = {
   9: ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
   ":": ["0", "0", "1", "0", "1", "0", "0"],
 };
-const cellsOf = (ch) => FONT[ch].flatMap((row, r) => [...row].flatMap((b, c) => (b === "1" ? [[c, r]] : [])));
+// Each font dot is drawn as an SX×SY block of cubes (owner's pick: bold 2×2 strokes).
+const SX = 2, SY = 2, GW = 5 * SX, GH = 7 * SY;
+const cellsOf = (ch) => FONT[ch].flatMap((row, r) => [...row].flatMap((b, c) => (b !== "1" ? [] :
+  Array.from({ length: SX * SY }, (_, i) => [c * SX + (i % SX), r * SY + ((i / SX) | 0)]))));
 
 // Look and feel, tuned on the preview bench. Sizes are fractions of the cell pitch, so they scale
 // with the widget.
-const GAP = 0.1;         // space between cubes
+const GAP = 0.12;        // space between cubes
 const SHADE = 0.62;      // bottom of each cube's gradient: 1 = flat, lower = darker bottom
+const BEVEL = 0.24;      // lit top/left and shaded bottom/right edge, as a fraction of half the cube
 const GHOST = 0.05;      // alpha of unlit cells (0 = hidden)
 const RADIUS = 2.6;      // cursor reach, in cells
 const PUSH = 0.55;       // offset at the cursor while hovering, in cells
@@ -48,6 +52,7 @@ export function mount(root, ctx) {
   const canvas = root.querySelector("canvas");
   const dateEl = root.querySelector(".date");
   const g = canvas.getContext("2d");
+  const ghostCanvas = document.createElement("canvas");
   dateEl.hidden = ctx.settings.showDate === false;
 
   const reaction = Math.max(0, Math.min(3, Number(ctx.settings.reaction ?? 1) || 0));
@@ -67,10 +72,10 @@ export function mount(root, ctx) {
     slots = []; cubes = []; let c = 0;
     for (const ch of t) {
       slots.push({ col: c, glyph: null, colon: ch === ":", cubes: [] });
-      c += (ch === ":" ? 1 : 5) + 1;
+      c += (ch === ":" ? 1 : 5) * SX + SX;
     }
-    cols = c - 1;
-    ghosts = GHOST > 0 ? slots.flatMap((s) => (s.colon ? [] : Array.from({ length: 35 }, (_, i) => [s.col + (i % 5), (i / 5) | 0]))) : [];
+    cols = c - SX;
+    ghosts = GHOST > 0 ? slots.flatMap((s) => (s.colon ? [] : Array.from({ length: GW * GH }, (_, i) => [s.col + (i % GW), (i / GW) | 0]))) : [];
   }
 
   function spawn(slot, c, r, s) {
@@ -97,7 +102,7 @@ export function mount(root, ctx) {
       if (slot.glyph === ch) return;
       slot.glyph = ch;
       const want = cellsOf(ch);
-      const key = (c, r) => c * 10 + r;
+      const key = (c, r) => c * 100 + r;
       const held = new Map(slot.cubes.filter((q) => !q.dying).map((q) => [key(q.hx - slot.col, q.hy), q]));
       const arriving = want.filter(([c, r]) => !held.delete(key(c, r))); // cells already held stay put
       const leaving = [...held.values()];
@@ -129,9 +134,16 @@ export function mount(root, ctx) {
     cssW = r.width; cssH = r.height; dpr = devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(cssW * dpr));
     canvas.height = Math.max(1, Math.round(cssH * dpr));
-    P = Math.max(2, Math.min(cssW / (cols + 0.4), cssH / 7.4));
+    P = Math.max(2, Math.min(cssW / (cols + 0.4), cssH / (GH + 0.4)));
     ox = (cssW - cols * P) / 2;
-    oy = (cssH - 7 * P) / 2;
+    oy = (cssH - GH * P) / 2;
+    // Unlit cells never move: paint them once into an offscreen canvas and blit it per frame
+    // (hundreds of rects otherwise, every frame).
+    ghostCanvas.width = canvas.width; ghostCanvas.height = canvas.height;
+    const gg = ghostCanvas.getContext("2d"), size = P * (1 - GAP);
+    gg.setTransform(dpr, 0, 0, dpr, 0, 0);
+    gg.fillStyle = `rgba(255,255,255,${GHOST})`;
+    for (const [c, r] of ghosts) gg.fillRect(ox + (c + 0.5) * P - size / 2, oy + (r + 0.5) * P - size / 2, size, size);
     for (const q of cubes) { q.x = q.y = q.vx = q.vy = 0; }
     draw();
   }
@@ -200,11 +212,8 @@ export function mount(root, ctx) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, cssW, cssH);
     const size = P * (1 - GAP);
-    if (ghosts.length) {
-      g.fillStyle = `rgba(255,255,255,${GHOST})`;
-      for (const [c, r] of ghosts) g.fillRect(ox + (c + 0.5) * P - size / 2, oy + (r + 0.5) * P - size / 2, size, size);
-    }
-    // Flat 2D cubes, each shaded with a top-to-bottom gradient. Drawn in the cube's own frame
+    if (ghosts.length) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ghostCanvas, 0, 0); }
+    // Flat 2D cubes, each shaded with a top-to-bottom gradient plus a bevel. Drawn in the cube's own frame
     // (translate + rotate via setTransform) so a tumbling cube is just a rotated square.
     for (const q of cubes) {
       const s = (size * q.s) / 2;
@@ -219,6 +228,13 @@ export function mount(root, ctx) {
       grad.addColorStop(1, rgb(mix(BG, base, SHADE)));
       g.fillStyle = grad;
       g.fillRect(-s, -s, 2 * s, 2 * s);
+      if (s > 2) {
+        const b = Math.max(1, s * BEVEL);
+        g.fillStyle = rgb(mix(base, [255, 255, 255], 0.35));            // lit top and left edges
+        g.fillRect(-s, -s, 2 * s, b); g.fillRect(-s, -s, b, 2 * s);
+        g.fillStyle = rgb(mix(BG, base, 0.38));                          // shaded bottom and right edges
+        g.fillRect(-s + b, s - b, 2 * s - b, b); g.fillRect(s - b, -s + b, b, 2 * s - b);
+      }
     }
   }
 

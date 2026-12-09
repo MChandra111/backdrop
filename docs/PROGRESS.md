@@ -5,9 +5,9 @@ _Overwritten every session. Keep it short._
 
 **Phase 7b (cube clock) is built on branch `phase-7b-cube-clock`; PR open, not merged — waiting
 for the owner's on-screen check.** New widget `src/widgets/cubeclock/` ("Cube clock", off by
-default): HH:MM in a 5×7 dot matrix of flat, gradient-shaded cubes on one canvas (no AM/PM); hover pushes cubes, a fast
+default): HH:MM:SS in a 5×7 dot matrix where each dot is a 2×2 block of bevelled flat cubes (default 10×4; no AM/PM); hover pushes cubes, a fast
 sweep shakes/tumbles them (orange while moving), springs pull them back; digit changes fly cubes
-to their new cells. Settings: seconds (default off), date, mouse reaction 0–3, digit change
+to their new cells. Settings: seconds (default on), date, mouse reaction 0–3, digit change
 fly/pop/snap, glow. Tested in a browser harness (0 animation frames when idle, ~0.35 s bursts per
 seconds tick, battery saver static + mouse ignored, no console errors) — not yet in the real app.
 Tuning bench (look and feel sliders): https://claude.ai/artifact/1ExVfF3jj19h116WjWERpD
@@ -18,7 +18,7 @@ the plain Clock), Save, then Win+D so the desktop has focus:
 2. Hovering pushes nearby cubes away; moving off lets them spring back.
 3. A fast sweep across the digits shakes and tumbles them; they glow orange while moving.
 4. At the next minute the changed digit's cubes fly into the new shape (try Show seconds on too).
-5. Task Manager: Backdrop's WebView2 processes < 1% CPU once the cubes settle (seconds off).
+5. Task Manager: Backdrop's WebView2 processes < 1% CPU once the cubes settle with seconds off; note the cost with seconds on.
 6. Battery saver on: cubes static, no seconds, the mouse no longer moves them.
 7. Both monitors; also Edit layout → resize the widget: cubes rescale crisply.
 8. Taste: if gap/depth/push/shake/speed feel off, tune on the bench page and paste "Copy settings".

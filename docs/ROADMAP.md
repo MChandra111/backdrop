@@ -75,7 +75,7 @@ Function first was the rule so far; this phase makes it look good before more fe
 ## Phase 7b — Cube clock
 Clock digits built from small cubes that move and shake when the mouse passes over them.
 - [x] Tuning preview page (cube gap/depth, mouse reach/push/shake, springs, digit-change mode)
-- [x] `cubeclock` widget: 5×7 dot-matrix cubes on one canvas, flat 2D squares with a soft gradient (owner preferred it to pseudo-3D)
+- [x] `cubeclock` widget: 5×7 dot-matrix cubes on one canvas, each dot a 2×2 block of flat bevelled cubes (owner's pick on the bench, over pseudo-3D and thin flat)
 - [x] Spring physics: hover pushes cubes away, a fast sweep shakes and tumbles them; moving cubes glow orange
 - [x] Digit changes: cubes fly to their new cells (or pop / snap; setting)
 - [x] Frame loop only while cubes move; battery saver = static cubes, minutes only
