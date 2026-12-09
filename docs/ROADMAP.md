@@ -82,6 +82,9 @@ Clock digits built from small cubes that move and shake when the mouse passes ov
 - [x] Frame loop only while cubes move; battery saver = static cubes, minutes only
 - [x] Owner confirms on screen (look and feel; CPU, battery saver and second monitor not separately reported)
 
+## Between phases — widget tidy-ups (owner feedback)
+- [x] Remove the Day bar widget (works from an office; anchors added little)
+
 ## Phase 8 — Websites
 - [ ] MV3 extension (Chrome/Edge) reports active-tab domain over localhost WebSocket + shared secret
 - [ ] Domain rules reuse the Phase 5 engine
