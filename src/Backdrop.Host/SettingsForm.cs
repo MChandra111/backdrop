@@ -7,7 +7,8 @@ internal sealed record WidgetChoice(string WidgetId, Dictionary<string, JsonElem
 
 /// <summary>What the Settings dialog changed. Widgets: monitor id → enabled widgets.</summary>
 internal sealed record SettingsResult(
-    MonitorSelection Monitors, Dictionary<string, List<WidgetChoice>> Widgets, List<UsageRule> Rules);
+    MonitorSelection Monitors, Dictionary<string, List<WidgetChoice>> Widgets, List<UsageRule> Rules,
+    BreakSettings Breaks);
 
 /// <summary>
 /// Settings window. Unlike every other Backdrop window this is a normal top-level window (taskbar
@@ -113,12 +114,15 @@ internal sealed partial class SettingsForm : Form
         wallpaperPage.Controls.Add(layout);
         var rulesPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill, Visible = false };
         rulesPage.Controls.Add(BuildRulesPanel(config.Rules, knownApps));
-        pages.Controls.AddRange([wallpaperPage, rulesPage]);
+        var breaksPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill, Visible = false };
+        breaksPage.Controls.Add(BuildBreaksPanel(config.Breaks));
+        pages.Controls.AddRange([wallpaperPage, rulesPage, breaksPage]);
 
         var nav = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 12, 0) };
         nav.Controls.Add(new Label { Text = "backdrop · settings", AutoSize = true, Font = Theme.Num(10f), ForeColor = Theme.Accent, Margin = new Padding(4, 6, 3, 14) });
         nav.Controls.Add(NavButton("Wallpaper", wallpaperPage, selected: true));
         nav.Controls.Add(NavButton("Usage limits", rulesPage, selected: false));
+        nav.Controls.Add(NavButton("Breaks", breaksPage, selected: false));
 
         var outer = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
         outer.Controls.Add(nav, 0, 0);
@@ -370,7 +374,7 @@ internal sealed partial class SettingsForm : Form
             kv => kv.Key,
             kv => kv.Value.Select(w => new WidgetChoice(w.Key, w.Value)).ToList(),
             StringComparer.OrdinalIgnoreCase);
-        Saved?.Invoke(this, new SettingsResult(monitors, widgets, rules));
+        Saved?.Invoke(this, new SettingsResult(monitors, widgets, rules, CollectBreaks()));
         Close();
     }
 

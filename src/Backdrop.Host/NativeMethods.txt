@@ -76,3 +76,6 @@ keybd_event
 DwmSetWindowAttribute
 DWMWINDOWATTRIBUTE
 SetWindowTheme
+
+// Break nudge: hold it while a fullscreen game/presentation runs (BreakNudge.cs)
+SHQueryUserNotificationState

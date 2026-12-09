@@ -84,6 +84,7 @@ Clock digits built from small cubes that move and shake when the mouse passes ov
 
 ## Between phases — widget tidy-ups (owner feedback)
 - [x] Remove the Day bar widget (works from an office; anchors added little)
+- [x] Break nudge: 90 min at the screen → tray notification, then every 30; 5 min away resets; held during fullscreen
 
 ## Phase 8 — Websites
 - [ ] MV3 extension (Chrome/Edge) reports active-tab domain over localhost WebSocket + shared secret

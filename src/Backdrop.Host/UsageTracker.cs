@@ -40,6 +40,13 @@ internal sealed class UsageTracker : IDisposable
     /// <summary>Raised when <see cref="Current"/> changes (after the old segment is stored).</summary>
     public event EventHandler? CurrentChanged;
 
+    /// <summary>The user isn't at the PC: session locked, machine asleep, or idle (see class summary).</summary>
+    public bool Away => _locked || _suspended || _idle;
+
+    /// <summary>Raised when <see cref="Away"/> flips. The argument is when it really happened: for
+    /// idle that is the last (or first new) input, not the moment we noticed.</summary>
+    public event EventHandler<DateTimeOffset>? AwayChanged;
+
     public void SetForeground(AppInfo? app)
     {
         _foreground = app;
@@ -48,14 +55,26 @@ internal sealed class UsageTracker : IDisposable
 
     public void SetLocked(bool locked)
     {
+        bool wasAway = Away;
         _locked = locked;
         Refresh(DateTimeOffset.UtcNow);
+        RaiseAway(wasAway, DateTimeOffset.UtcNow);
     }
 
     public void SetSuspended(bool suspended)
     {
+        bool wasAway = Away;
         _suspended = suspended;
         Refresh(DateTimeOffset.UtcNow);
+        RaiseAway(wasAway, DateTimeOffset.UtcNow);
+    }
+
+    private void RaiseAway(bool wasAway, DateTimeOffset at)
+    {
+        if (Away != wasAway)
+        {
+            AwayChanged?.Invoke(this, at);
+        }
     }
 
     /// <summary>Today's (local calendar day) per-app totals including the open segment, largest first.</summary>
@@ -154,14 +173,18 @@ internal sealed class UsageTracker : IDisposable
         {
             // The user left at their last input, not when we noticed: end the segment there.
             Log.Info($"User idle for {idleFor.TotalMinutes:0.0} min; usage paused.");
+            bool wasAway = Away;
             _idle = true;
             Refresh(Max(now - idleFor, _openSince));
+            RaiseAway(wasAway, now - idleFor);
         }
         else if (_idle && idleFor < IdleThreshold)
         {
             Log.Info("User back from idle; usage resumed.");
+            bool wasAway = Away;
             _idle = false;
             Refresh(now - idleFor);
+            RaiseAway(wasAway, now - idleFor);
         }
         else
         {
@@ -170,7 +193,7 @@ internal sealed class UsageTracker : IDisposable
     }
 
     /// <summary>Time since the last keyboard/mouse input in this session.</summary>
-    private static TimeSpan IdleFor()
+    public static TimeSpan IdleFor()
     {
         var info = new LASTINPUTINFO { cbSize = (uint)System.Runtime.InteropServices.Marshal.SizeOf<LASTINPUTINFO>() };
         if (!PInvoke.GetLastInputInfo(ref info))
