@@ -158,6 +158,12 @@ internal static class ConfigStore
             // The deserializer builds a plain (case-sensitive) dictionary; monitor ids are compared
             // case-insensitively everywhere else.
             config.Layouts = new Dictionary<string, MonitorLayout>(config.Layouts ?? [], StringComparer.OrdinalIgnoreCase);
+            foreach (var layout in config.Layouts.Values.OfType<MonitorLayout>())
+            {
+                layout.Widgets ??= [];
+                layout.Folders = FolderShortcut.Normalize(layout.Folders);
+            }
+
             config.Rules ??= [];
             config.Breaks = (config.Breaks ?? new BreakSettings()).Normalized();
             config.Appearance = (config.Appearance ?? new AppearanceSettings()).Normalized();

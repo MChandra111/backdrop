@@ -33,6 +33,9 @@ internal sealed class WidgetManifest
     public WidgetSize DefaultSize { get; set; } = new();
     /// <summary>Shown on new monitors without a saved layout.</summary>
     public bool DefaultEnabled { get; set; }
+    /// <summary>Where the page auto-places it: null = right of the first third (clear of desktop
+    /// icons), "topLeft" = from the top-left corner.</summary>
+    public string? Placement { get; set; }
     public List<WidgetSettingSpec> Settings { get; set; } = [];
 
     /// <summary>URL path of the entry module under the page's origin.</summary>
@@ -56,6 +59,60 @@ internal sealed class WidgetPlacement
 internal sealed class MonitorLayout
 {
     public List<WidgetPlacement> Widgets { get; set; } = [];
+
+    /// <summary>Folder shortcuts shown by this monitor's "folders" widget (Settings → Folders).</summary>
+    public List<FolderShortcut> Folders { get; set; } = [];
+}
+
+/// <summary>One folder tile. The page only ever sees Id and Name; the path stays in the host.</summary>
+internal sealed class FolderShortcut
+{
+    public const int MaxPerMonitor = 24;
+    public const int MaxNameLength = 40;
+
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    public string Path { get; set; } = "";
+
+    public static FolderShortcut Create(string path, string? name = null) => new()
+    {
+        Id = Guid.NewGuid().ToString("N")[..8],
+        Path = path,
+        Name = CleanName(name, path),
+    };
+
+    /// <summary>Trimmed, capped name; falls back to the folder's own name (or the drive, e.g. "D:\").</summary>
+    public static string CleanName(string? name, string path)
+    {
+        string n = (name ?? "").Trim();
+        if (n.Length == 0)
+        {
+            n = System.IO.Path.GetFileName(path.TrimEnd('\\', '/'));
+            n = n.Length > 0 ? n : path;
+        }
+
+        return n.Length > MaxNameLength ? n[..MaxNameLength] : n;
+    }
+
+    /// <summary>Hand-edited config can hold anything: drop empty paths and duplicate ids, cap the count.</summary>
+    public static List<FolderShortcut> Normalize(List<FolderShortcut>? list)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var result = new List<FolderShortcut>();
+        foreach (var f in list ?? [])
+        {
+            if (f is null || string.IsNullOrWhiteSpace(f.Path) || result.Count >= MaxPerMonitor)
+            {
+                continue;
+            }
+
+            string id = string.IsNullOrWhiteSpace(f.Id) || !seen.Add(f.Id) ? Create(f.Path).Id : f.Id;
+            seen.Add(id);
+            result.Add(new FolderShortcut { Id = id, Path = f.Path.Trim(), Name = CleanName(f.Name, f.Path.Trim()) });
+        }
+
+        return result;
+    }
 }
 
 /// <summary>

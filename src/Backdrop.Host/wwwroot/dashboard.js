@@ -2,8 +2,8 @@
 // exporting mount(root, ctx)) into its own shadow root, positions it on a grid, and lets the user
 // move/resize widgets in "Edit layout" mode. No framework, no build step.
 //
-// Host → page messages: monitor, power, look, pong, layout, usage, prompt-result.
-// Page → host: ping, layout-save, alarm, usage-request, prompt.
+// Host → page messages: monitor, power, look, pong, layout, usage, prompt-result, folders.
+// Page → host: ping, layout-save, alarm, usage-request, prompt, folders-request, folder-open.
 
 const webview = window.chrome?.webview;
 const gridEl = document.getElementById("grid");
@@ -117,11 +117,13 @@ function fits(rect, ignoreId) {
   return true;
 }
 
-/** First free spot, scanning from a third of the way across (the left edge is where desktop icons live). */
+/** First free spot, scanning from a third of the way across (the left edge is where desktop icons
+ *  live) — or from the top-left corner for widgets whose manifest says placement "topLeft". */
 function autoPlace(spec) {
   const cols = gridCols(), rows = gridRows();
   // Pass 1: only the area right of the first third. Pass 2: anywhere.
-  for (const minX of [Math.floor(cols / 3), 0]) {
+  const passes = spec.placement === "topLeft" ? [0] : [Math.floor(cols / 3), 0];
+  for (const minX of passes) {
     for (let y = 0; y + spec.h <= rows; y++) {
       for (let x = minX; x + spec.w <= cols; x++) {
         const r = { x, y, w: spec.w, h: spec.h };
@@ -188,6 +190,12 @@ function makeContext(spec, entry) {
     /** Ask the user for one line of text in a small host dialog → Promise<string | null>
      *  (null = cancelled or empty; at most 200 chars). The wallpaper gets no keyboard input. */
     prompt(title, placeholder = "") { return hostPrompt(title, placeholder); },
+    /** Called with [{id, name, available}] — this monitor's folder tiles (Settings → Folders) —
+     *  after requestFolders(), when the desktop comes to the front and after Settings is saved. */
+    onFolders(fn) { entry.folderListeners.add(fn); },
+    requestFolders() { send({ type: "folders-request" }); },
+    /** Open a folder tile in File Explorer by its id (the host keeps the paths). */
+    openFolder(id) { send({ type: "folder-open", id: String(id) }); },
   };
 }
 
@@ -215,7 +223,7 @@ async function mountWidget(spec) {
   el.append(content, overlay);
   gridEl.append(el);
 
-  const entry = { spec, el, instance: null, settingsJson: JSON.stringify(spec.settings), powerListeners: new Set(), usageListeners: new Set(), lookListeners: new Set() };
+  const entry = { spec, el, instance: null, settingsJson: JSON.stringify(spec.settings), powerListeners: new Set(), usageListeners: new Set(), lookListeners: new Set(), folderListeners: new Set() };
   state.widgets.set(spec.instanceId, entry);
   place(el, spec);
 
@@ -385,6 +393,15 @@ webview?.addEventListener("message", (e) => {
         }
       }
       break;
+    case "folders": {
+      const items = Array.isArray(msg.items) ? msg.items : [];
+      for (const w of state.widgets.values()) {
+        for (const fn of w.folderListeners) {
+          try { fn(items); } catch (err) { console.error(err); }
+        }
+      }
+      break;
+    }
   }
 });
 
