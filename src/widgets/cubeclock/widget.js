@@ -167,7 +167,12 @@ export function mount(root, ctx) {
 
   function frame(t) {
     raf = 0;
-    let dt = Math.min(0.05, (t - lastT) / 1000), moving = false;
+    // The rAF timestamp is when the frame *started*, which can be earlier than the
+    // performance.now() taken in kick(). The first frame of a burst therefore uses a fixed 1/60 s;
+    // otherwise dt ≤ 0 skipped the physics, the loop stopped, and cubes lit up in place and only
+    // jumped on the next mouse move.
+    let dt = lastT < 0 ? 1 / 60 : Math.min(0.05, Math.max(0, t - lastT) / 1000);
+    let moving = dt === 0; // a zero-length frame decides nothing: just wait for the next one
     lastT = t;
     // Fixed small sub-steps keep the springs stable at any frame rate.
     while (dt > 0) { const h = Math.min(dt, 1 / 120); moving = step(h) || moving; dt -= h; }
@@ -177,7 +182,8 @@ export function mount(root, ctx) {
 
   function kick() {
     if (ctx.powerSaver || raf) { if (ctx.powerSaver) draw(); return; }
-    lastT = rafAt = performance.now();
+    lastT = -1; // first frame of a burst: see frame()
+    rafAt = performance.now();
     raf = requestAnimationFrame(frame);
   }
 
