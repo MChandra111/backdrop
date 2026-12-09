@@ -3,7 +3,7 @@
 // move/resize widgets in "Edit layout" mode. No framework, no build step.
 //
 // Host → page messages: monitor, power, look, pong, layout, usage, prompt-result, folders.
-// Page → host: ping, layout-save, alarm, usage-request, prompt, folders-request, folder-open.
+// Page → host: ping, layout-save, alarm, sound, usage-request, prompt, folders-request, folder-open.
 
 const webview = window.chrome?.webview;
 const gridEl = document.getElementById("grid");
@@ -79,23 +79,30 @@ function requestFolders() {
 /** True when one-shot decorative effects may play (not at Still, not under battery saver). */
 const effectsOn = () => state.motion !== "still" && !state.powerSaver;
 
+// Ripple shape (Phase 10: the original 3 full-screen rings felt in-your-face). reach = fraction of
+// the screen diagonal the rings grow to; peak = their starting opacity.
+const RIPPLE = { rings: 2, gap: 0.35, reach: 0.45, peak: 0.5, secs: 1.8 };
+
 /**
- * A soft water ripple across the whole wallpaper from page point (x, y): three rings that grow
- * and fade. Small elements scaled up (transform/opacity only, on the compositor); each removes
- * itself when its animation ends, so nothing is left running.
+ * A soft water ripple from page point (x, y): rings that grow and fade. Small elements scaled
+ * up (transform/opacity only, on the compositor); each removes itself when its animation ends,
+ * so nothing is left running.
  */
 function ripple(x, y) {
   if (!effectsOn() || !Number.isFinite(x) || !Number.isFinite(y)) return;
   const fx = document.getElementById("fx");
   const SIZE = 240; // CSS px before scaling
-  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  for (let i = 0; i < 3; i++) {
+  const v = RIPPLE;
+  const reach = v.reach * Math.hypot(innerWidth, innerHeight);
+  for (let i = 0; i < v.rings; i++) {
     const ring = document.createElement("div");
     ring.className = "ripple";
     ring.style.left = `${x - SIZE / 2}px`;
     ring.style.top = `${y - SIZE / 2}px`;
     ring.style.setProperty("--to", ((2 * reach) / SIZE).toFixed(2));
-    ring.style.animationDelay = `${i * 0.28}s`;
+    ring.style.setProperty("--peak", String(v.peak));
+    ring.style.animationDuration = `${v.secs}s`;
+    ring.style.animationDelay = `${i * v.gap}s`;
     ring.addEventListener("animationend", () => ring.remove(), { once: true });
     fx.append(ring);
   }
@@ -183,11 +190,11 @@ function makeContext(spec, entry) {
       set(key, value) { localStorage.setItem(prefix + key, JSON.stringify(value)); },
     },
     /** Ask the host for a tray notification at epoch-ms `at` (null cancels), or pass a list
-     *  [{at, text}, …] (≤ 32) to schedule a chain. Each call replaces this instance's alarms.
+     *  [{at, text, sound?}, …] (≤ 32) to schedule a chain; sound: "focus-end" | "break-end". Each call replaces this instance's alarms.
      *  Host-side so they still fire while this page is suspended under a fullscreen app. */
     setAlarm(at, text) {
       if (Array.isArray(at)) {
-        send({ type: "alarm", id: spec.instanceId, alarms: at.map((a) => ({ at: a.at, text: String(a.text ?? "") })) });
+        send({ type: "alarm", id: spec.instanceId, alarms: at.map((a) => ({ at: a.at, text: String(a.text ?? ""), ...(a.sound ? { sound: String(a.sound) } : {}) })) });
       } else {
         send({ type: "alarm", id: spec.instanceId, at, text });
       }
@@ -195,6 +202,8 @@ function makeContext(spec, entry) {
     /** A soft ripple across the wallpaper from page point (x, y) — e.g. a card's centre from
      *  getBoundingClientRect(). Skipped at Still and under battery saver. */
     ripple(x, y) { ripple(x, y); },
+    /** The "done" chime, played by the host (Settings → Look → Sounds decides; any motion level). */
+    chime() { send({ type: "sound", cue: "done" }); },
     /** Ask the user for one line of text in a small host dialog → Promise<string | null>
      *  (null = cancelled or empty; at most 200 chars). The wallpaper gets no keyboard input. */
     prompt(title, placeholder = "") { return hostPrompt(title, placeholder); },

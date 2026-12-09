@@ -45,11 +45,12 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   - **Kanban board** — To do / Doing / Done with a work-in-progress limit on Doing (default 2:
     a third card is refused with a shake and a hint). Drag cards or use the hover ◀ ▶ buttons;
     edit, delete with Undo; Done clears at midnight and keeps a "done today" count. Crossing a card
-    off sends sparkles from it and a soft ripple across the wallpaper.
+    off sends sparkles from it, a soft ripple around it and a bright rising chord.
   - **Pomodoro** — focus 25 → break 5, a long break 15 after every 4 rounds (all adjustable),
     each phase starting by itself. No ticking digits: the ring counts down around a tomato that
     hops while a round runs; earned rounds show as tomatoes, plus "N pomodoros today". Every phase change is a
-    Windows notification — scheduled on the host as a chain, so it still fires under a fullscreen game.
+    Windows notification with its own sound (a calm "ding-dong" when focus ends, a light rising call
+    when a break ends) — scheduled on the host as a chain, so it still fires under a fullscreen game.
   - **Wrap-up** — at 17:00 on weekdays (adjustable) a card asks for "first thing tomorrow", with
     one Windows notification; the next working morning it shows that note until you tick it off.
     Invisible the rest of the day.
@@ -65,8 +66,11 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   notification to minimising the app after 30 s to a block screen for the rest of the day — it
   never kills a process, and a hard-coded list of system processes is never touched.
 - **Break nudge** — after 90 minutes at the screen without a break (5+ minutes locked, asleep or
-  idle) one Windows notification, then one every 30 minutes. Time in a fullscreen game counts, but
-  a nudge due then waits until you leave fullscreen, so a game is never interrupted. Settings → Breaks.
+  idle) one Windows notification with a soft, pensive tone, then one every 30 minutes. Time in a
+  fullscreen game counts: there you hear the tone (repeating every 30 minutes) and the notification
+  waits until you leave fullscreen. Settings → Breaks.
+- **Sounds** — four short cues synthesised in code (no audio files) and played by the host, so they
+  are heard over a fullscreen game. Settings → Look → Sounds: on/off, volume, a Listen button each.
 - **Windows notifications** — real toasts under the name "Backdrop" (they stay in Action Center and
   respect Focus assist); Pomodoro, wrap-up and break reminders stay on screen until dismissed. To get
   an app identity without an installer, Backdrop keeps a "Backdrop" shortcut in the Start menu.
@@ -110,6 +114,7 @@ flowchart LR
         Usage["UsageTracker → SQLite<br/>RulesEngine · Enforcer<br/>(notify → minimize → overlay)<br/>BreakNudge"]
         Folders["FolderShortcuts<br/>reachability check ·<br/>explorer.exe"]
         Notify["Notifier<br/>Windows toasts<br/>(tray balloon fallback)"]
+        Sounds["Sounds<br/>synthesised cues<br/>(SoundPlayer)"]
         Input["DesktopInput<br/>low-level mouse hook"]
         Cfg["Config + widget catalog<br/>config.json · manifests"]
         Settings["Settings window"]
@@ -129,13 +134,14 @@ flowchart LR
     Settings --> Ctx
     Look -- "mood changes" --> Ctx
     Ctx -- "alarms · nudges · limit warnings" --> Notify
+    Ctx -- "done · Pomodoro ends · break nudge" --> Sounds
     Ctx --> WW
     Ctx -- "folder-open (slot)" --> Folders
     WW -- "SetParent" --> Worker
     Icons -. "clicks land here" .-> Input
     Input -- "SendMouseInput" --> WW
     WW -- "layout · look · power · monitor · usage · prompt-result · folders" --> Dash
-    Dash -- "layout-save · alarm · usage-request · prompt ·<br/>folders-request · folder-open" --> WW
+    Dash -- "layout-save · alarm · sound · usage-request · prompt ·<br/>folders-request · folder-open" --> WW
     Dash --> Widgets
 ```
 
@@ -224,6 +230,7 @@ docs/                     roadmap, decisions log, progress notes
 | 7c | Cozy look: Sunroom/Dusk moods (+ Auto), motion levels, animated scene, Nunito, every widget and window restyled | ✅ Done |
 | 8 | Windows toasts for every notification (calendar widget dropped for now) | ✅ Done |
 | 9 | Folder shortcuts: Photos / Music / Work tiles at the top left that open in File Explorer | ✅ Done |
+| 10 | Lighter Kanban ripple; synthesised sounds for Kanban done, Pomodoro phase ends and break reminders | ✅ Done |
 | Z | Website limits via browser extension | Later |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).

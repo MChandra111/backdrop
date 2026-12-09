@@ -45,6 +45,7 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly Look _look;
     private readonly ToolStripMenuItem _pauseItem;
     private readonly Notifier _notifier; // toasts (tray balloon fallback) for everything user-facing
+    private readonly Sounds _sounds;     // short synthesised cues (Kanban done, Pomodoro, breaks)
     private PauseBlockingForm? _pauseForm;
     private PromptForm? _prompt; // at most one widget text prompt at a time
     // Timer/countdown alarms requested by widgets, keyed by widget instance: each instance owns a
@@ -98,6 +99,7 @@ internal sealed class BackdropContext : ApplicationContext
         };
         _tray.DoubleClick += (_, _) => OpenSettings();
         _notifier = new Notifier(_tray);
+        _sounds = new Sounds(_config.Appearance);
 
         _retryTimer = new System.Windows.Forms.Timer { Interval = RetryIntervalMs };
         _retryTimer.Tick += (_, _) =>
@@ -148,7 +150,8 @@ internal sealed class BackdropContext : ApplicationContext
         _messages.SessionLockChanged += (_, locked) => _tracker.SetLocked(locked);
         _messages.SuspendChanged += (_, suspended) => _tracker.SetSuspended(suspended);
         _breakNudge = new BreakNudge(_config.Breaks, _tracker.Away, ForegroundIsTrueFullscreen,
-            text => _notifier.Show(text, NotifyKind.Reminder, tag: "break"));
+            text => _notifier.Show(text, NotifyKind.Reminder, tag: "break", silent: _sounds.Enabled),
+            () => _sounds.Play(Cue.Break));
         _tracker.AwayChanged += (_, at) => _breakNudge.SetAway(_tracker.Away, at);
         OnForegroundWindowChanged();
 
@@ -525,6 +528,14 @@ internal sealed class BackdropContext : ApplicationContext
                 case "alarm":
                     SetAlarm(msg.Root);
                     break;
+                case "sound":
+                    // Pages may only ask for the Kanban cue; alarm cues come with the alarm itself.
+                    if (msg.Root.TryGetProperty("cue", out var cue) && cue.ValueKind == JsonValueKind.String && cue.GetString() == "done")
+                    {
+                        _sounds.Play(Cue.Done);
+                    }
+
+                    break;
                 case "usage-request":
                     msg.Source.PostToPage(UsagePayload());
                     break;
@@ -639,7 +650,7 @@ internal sealed class BackdropContext : ApplicationContext
             return;
         }
 
-        var requested = new List<(long At, string Text)>();
+        var requested = new List<(long At, string Text, Cue? Sound)>();
         if (root.TryGetProperty("alarms", out var list) && list.ValueKind == JsonValueKind.Array)
         {
             foreach (var a in list.EnumerateArray())
@@ -657,7 +668,7 @@ internal sealed class BackdropContext : ApplicationContext
 
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var timers = new List<System.Windows.Forms.Timer>();
-        foreach (var (at, text) in requested.OrderBy(a => a.At).Take(MaxAlarmsPerWidget))
+        foreach (var (at, text, sound) in requested.OrderBy(a => a.At).Take(MaxAlarmsPerWidget))
         {
             long dueMs = at - now;
             // A one-shot WinForms timer per alarm (not a polling loop); Interval must be ≥ 1 and fit
@@ -674,7 +685,13 @@ internal sealed class BackdropContext : ApplicationContext
                 Log.Info($"Alarm '{id}' fired.");
                 // Tagged by widget instance: a newer alarm from the same widget replaces an
                 // undismissed older one instead of stacking up.
-                _notifier.Show(text.Length > 0 ? text : "Timer finished", NotifyKind.Reminder, tag: id);
+                if (sound is { } cue)
+                {
+                    _sounds.Play(cue); // heard even under a fullscreen game, where toasts are held back
+                }
+
+                _notifier.Show(text.Length > 0 ? text : "Timer finished", NotifyKind.Reminder, tag: id,
+                    silent: sound is not null && _sounds.Enabled);
             };
             timers.Add(timer);
             timer.Start();
@@ -688,7 +705,7 @@ internal sealed class BackdropContext : ApplicationContext
         }
     }
 
-    private static bool TryAlarm(JsonElement e, out (long At, string Text) alarm)
+    private static bool TryAlarm(JsonElement e, out (long At, string Text, Cue? Sound) alarm)
     {
         alarm = default;
         if (!e.TryGetProperty("at", out var at) || at.ValueKind != JsonValueKind.Number || !at.TryGetInt64(out long ms))
@@ -697,7 +714,11 @@ internal sealed class BackdropContext : ApplicationContext
         }
 
         string text = e.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? t.GetString() ?? "" : "";
-        alarm = (ms, text.Length > 200 ? text[..200] : text);
+        // Optional cue name; unknown names are ignored (the alarm still fires, Windows' own sound).
+        Cue? sound = e.TryGetProperty("sound", out var c) && c.ValueKind == JsonValueKind.String
+            ? c.GetString() switch { "focus-end" => Cue.FocusEnd, "break-end" => Cue.BreakEnd, _ => null }
+            : null;
+        alarm = (ms, text.Length > 200 ? text[..200] : text, sound);
         return true;
     }
 
@@ -781,6 +802,7 @@ internal sealed class BackdropContext : ApplicationContext
         }
 
         _settings = new SettingsForm(_config, _catalog, Monitors.Enumerate(), _usageStore.KnownApps());
+        _settings.PreviewSoundRequested += (_, p) => _sounds.Preview(p.Cue, p.Volume);
         _settings.Saved += (_, result) =>
         {
             ApplySettings(result);
@@ -805,6 +827,7 @@ internal sealed class BackdropContext : ApplicationContext
         _config.Breaks = result.Breaks;
         _config.Appearance = result.Appearance;
         _look.Reconfigure(result.Appearance);
+        _sounds.Reconfigure(result.Appearance);
         _breakNudge.Reconfigure(result.Breaks);
         Log.Info($"Usage rules: {result.Rules.Count}.");
         _enforcer.Evaluate(); // a new rule may apply to the app in front right now
@@ -871,6 +894,7 @@ internal sealed class BackdropContext : ApplicationContext
         _enforcer.Dispose();
         _breakNudge.Dispose();
         _look.Dispose();
+        _sounds.Dispose();
         foreach (var id in _alarms.Keys.ToList())
         {
             CancelAlarms(id);

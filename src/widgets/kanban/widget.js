@@ -73,7 +73,10 @@ export function mount(root, ctx) {
     if (at < 0) s.cards.push(card); else s.cards.splice(at, 0, card);
     save();
     render();
-    if (finished) celebrate(id);
+    if (finished) {
+      ctx.chime?.(); // sound isn't motion: plays at Still too (Settings → Look → Sounds)
+      celebrate(id);
+    }
     return true;
   }
 

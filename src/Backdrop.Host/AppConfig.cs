@@ -65,6 +65,12 @@ internal sealed class AppearanceSettings
 
     public Motion Motion { get; set; } = Motion.Gentle;
 
+    /// <summary>Short UI sounds in the wallpaper (the Kanban "done" chime).</summary>
+    public bool Sounds { get; set; } = true;
+
+    /// <summary>Sound volume 0–100.</summary>
+    public int Volume { get; set; } = 60;
+
     /// <summary>Auto mood: Sunroom from this time of day ("HH:mm")…</summary>
     public string DayStarts { get; set; } = "07:00";
 
@@ -75,6 +81,8 @@ internal sealed class AppearanceSettings
     {
         Mood = Enum.IsDefined(Mood) ? Mood : Mood.Auto,
         Motion = Enum.IsDefined(Motion) ? Motion : Motion.Gentle,
+        Sounds = Sounds,
+        Volume = Math.Clamp(Volume, 0, 100),
         DayStarts = ParseTime(DayStarts, new TimeSpan(7, 0, 0)).ToString(@"hh\:mm"),
         DuskStarts = ParseTime(DuskStarts, new TimeSpan(19, 0, 0)).ToString(@"hh\:mm"),
     };
