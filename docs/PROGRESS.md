@@ -12,9 +12,13 @@ _Overwritten every session. Keep it short._
 - Break nudge under fullscreen: tone when due + each repeat; toast waits for fullscreen to end.
 - Not separately tried: the break tone and Pomodoro cues inside a real fullscreen game.
 
+Fix-up after Phase 10: `usage.db` "malformed" fixed. The apps index was out of step with its table
+(duplicate taskmgr.exe row). UsageStore now runs integrity_check on open, rebuilds both tables from raw
+rows (NOT INDEXED) if damaged (history kept), else sets the file aside as usage.db.corrupt-* and starts
+empty; corruption at runtime triggers the same once per run; WAL checkpointed on exit. The live file
+was repaired on 2026-12-08 (157 segments kept).
+
 Still open from before:
-- `usage.db` "database disk image is malformed" (seen again on every start this session); rename the
-  file to reset. Worth a small fix-up: detect it on open and start a fresh DB.
 - Idle CPU at Still / Gentle (Phase 7c) not recorded. Pomodoro phase-end toast not separately watched.
 - Wrap-up morning view not yet seen on screen. HH:mm pickers in Settings stay light; the first
   focusing click on the desktop isn't forwarded.

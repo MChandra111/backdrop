@@ -9,12 +9,17 @@ internal sealed record AppUsage(string Exe, string DisplayName, double Seconds);
 /// Usage history in SQLite at %LOCALAPPDATA%\Backdrop\usage.db (local, not roaming: it's
 /// per-machine history). One row per closed foreground segment. Never throws to callers.
 /// All access is on the UI thread, so one long-lived connection is enough.
+/// Self-healing: a damaged file is repaired (tables rebuilt from raw rows) or, failing that, set aside as
+/// usage.db.corrupt-* and replaced by an empty one, so a bad file never disables usage for good.
 /// </summary>
 internal sealed class UsageStore : IDisposable
 {
     private const int RetentionDays = 90;
 
-    private readonly SqliteConnection? _db;
+    private const int SqliteCorrupt = 11; // SQLITE_CORRUPT: "database disk image is malformed"
+
+    private SqliteConnection? _db;
+    private bool _recoveredThisRun; // runtime recovery is tried once; after that, errors are just logged
 
     public UsageStore()
     {
@@ -23,10 +28,35 @@ internal sealed class UsageStore : IDisposable
         try
         {
             Directory.CreateDirectory(dir);
-            _db = new SqliteConnection($"Data Source={FilePath}");
-            _db.Open();
-            // WAL: a crash mid-write can't corrupt earlier rows, and writes don't block reads.
-            Execute("""
+            Open();
+            if (!Healthy() && !Repair())
+            {
+                Reset();
+            }
+
+            CreateSchema(); // also recreates ix_segments_end after a rebuild
+            int pruned = Execute("DELETE FROM segments WHERE end_utc < $cutoff;",
+                ("$cutoff", DateTimeOffset.UtcNow.AddDays(-RetentionDays).ToUnixTimeMilliseconds()));
+            Log.Info($"Usage store opened ({FilePath}); pruned {pruned} old segment(s).");
+        }
+        catch (Exception ex) when (ex is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            Log.Error("Opening usage.db failed; usage history disabled for this run", ex);
+            _db?.Dispose();
+            _db = null;
+        }
+    }
+
+    private void Open()
+    {
+        _db = new SqliteConnection($"Data Source={FilePath}");
+        _db.Open();
+    }
+
+    private void CreateSchema()
+    {
+        // WAL: a crash mid-write can't corrupt earlier rows, and writes don't block reads.
+        Execute("""
                 PRAGMA journal_mode=WAL;
                 CREATE TABLE IF NOT EXISTS segments(
                     exe TEXT NOT NULL, start_utc INTEGER NOT NULL, end_utc INTEGER NOT NULL);
@@ -34,13 +64,126 @@ internal sealed class UsageStore : IDisposable
                 CREATE TABLE IF NOT EXISTS apps(
                     exe TEXT PRIMARY KEY, display_name TEXT NOT NULL, last_seen_utc INTEGER NOT NULL);
                 """);
-            int pruned = Execute("DELETE FROM segments WHERE end_utc < $cutoff;",
-                ("$cutoff", DateTimeOffset.UtcNow.AddDays(-RetentionDays).ToUnixTimeMilliseconds()));
-            Log.Info($"Usage store opened ({FilePath}); pruned {pruned} old segment(s).");
+    }
+
+    /// <summary>PRAGMA integrity_check (a few ms at our size). Not quick_check: that one skips
+    /// comparing indexes with their tables, which is exactly the damage seen so far.</summary>
+    private bool Healthy()
+    {
+        try
+        {
+            using var cmd = _db!.CreateCommand();
+            cmd.CommandText = "PRAGMA integrity_check;";
+            string result = cmd.ExecuteScalar() as string ?? "";
+            if (result == "ok")
+            {
+                return true;
+            }
+
+            Log.Error($"usage.db failed its check: {result}");
+            return false;
         }
         catch (SqliteException ex)
         {
-            Log.Error("Opening usage.db failed; usage history disabled for this run", ex);
+            Log.Error("usage.db check failed", ex);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Rebuilds both tables from their raw rows, read with NOT INDEXED so a broken index can't get
+    /// in the way. The damage seen so far: the apps index out of step with its table, which let the
+    /// same exe be saved twice — so REINDEX alone fails (UNIQUE) and so does deleting the duplicate
+    /// (the delete has to touch the broken index). Copying into fresh tables keeps all history.
+    /// </summary>
+    private bool Repair()
+    {
+        try
+        {
+            using var cmd = _db!.CreateCommand();
+            cmd.CommandText = """
+                BEGIN;
+                DROP TABLE IF EXISTS apps_new;
+                DROP TABLE IF EXISTS segments_new;
+                CREATE TABLE apps_new(
+                    exe TEXT PRIMARY KEY, display_name TEXT NOT NULL, last_seen_utc INTEGER NOT NULL);
+                INSERT INTO apps_new SELECT exe, display_name, MAX(last_seen_utc) FROM apps NOT INDEXED GROUP BY exe;
+                CREATE TABLE segments_new(
+                    exe TEXT NOT NULL, start_utc INTEGER NOT NULL, end_utc INTEGER NOT NULL);
+                INSERT INTO segments_new SELECT exe, start_utc, end_utc FROM segments NOT INDEXED;
+                DROP TABLE apps;
+                DROP TABLE segments;
+                ALTER TABLE apps_new RENAME TO apps;
+                ALTER TABLE segments_new RENAME TO segments;
+                COMMIT;
+                """;
+            cmd.ExecuteNonQuery();
+        }
+        catch (SqliteException ex)
+        {
+            Log.Error("usage.db rebuild failed", ex);
+            try
+            {
+                using var rollback = _db!.CreateCommand();
+                rollback.CommandText = "ROLLBACK;";
+                rollback.ExecuteNonQuery();
+            }
+            catch (SqliteException)
+            {
+                // No transaction open (BEGIN itself failed): nothing to undo.
+            }
+
+            return false;
+        }
+
+        bool ok = Healthy();
+        Log.Info(ok ? "usage.db repaired (tables rebuilt); history kept." : "usage.db still damaged after rebuild.");
+        return ok;
+    }
+
+    /// <summary>Beyond repair: set the file (and its WAL/SHM side files) aside, never delete it, and
+    /// start an empty one. Usage history before this point is lost from the widget and the limits.</summary>
+    private void Reset()
+    {
+        _db?.Dispose();
+        _db = null;
+        SqliteConnection.ClearAllPools(); // Microsoft.Data.Sqlite pools handles; release the file
+        string stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        foreach (string suffix in new[] { "", "-wal", "-shm" })
+        {
+            string from = FilePath + suffix;
+            if (File.Exists(from))
+            {
+                File.Move(from, $"{FilePath}.corrupt-{stamp}{suffix}");
+            }
+        }
+
+        Log.Error($"usage.db could not be repaired; moved aside as usage.db.corrupt-{stamp} and started empty.");
+        Open();
+    }
+
+    /// <summary>A corruption error at runtime: repair (or reset) once per run.</summary>
+    private void OnError(string what, SqliteException ex)
+    {
+        Log.Error(what, ex);
+        if (ex.SqliteErrorCode != SqliteCorrupt || _recoveredThisRun || _db is null)
+        {
+            return;
+        }
+
+        _recoveredThisRun = true;
+        try
+        {
+            if (!Repair())
+            {
+                Reset();
+            }
+
+            CreateSchema(); // the rebuild drops ix_segments_end; recreate it
+        }
+        catch (Exception rex) when (rex is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            Log.Error("usage.db recovery failed; usage history disabled for this run", rex);
             _db?.Dispose();
             _db = null;
         }
@@ -90,7 +233,7 @@ internal sealed class UsageStore : IDisposable
         }
         catch (SqliteException ex)
         {
-            Log.Error("Reading usage totals failed", ex);
+            OnError("Reading usage totals failed", ex);
         }
 
         return result;
@@ -118,13 +261,21 @@ internal sealed class UsageStore : IDisposable
         }
         catch (SqliteException ex)
         {
-            Log.Error("Reading known apps failed", ex);
+            OnError("Reading known apps failed", ex);
         }
 
         return result;
     }
 
-    public void Dispose() => _db?.Dispose();
+    public void Dispose()
+    {
+        // Fold the WAL back into usage.db on exit, so the file stands alone while Backdrop isn't
+        // running. A leftover -wal from one run beside a usage.db from another is how the index
+        // got out of step before (dev runs launched from the packaged Claude app see a redirected
+        // AppData copy of some of these files).
+        Execute("PRAGMA wal_checkpoint(TRUNCATE);");
+        _db?.Dispose();
+    }
 
     private int Execute(string sql, params (string Name, object Value)[] args)
     {
@@ -146,7 +297,7 @@ internal sealed class UsageStore : IDisposable
         }
         catch (SqliteException ex)
         {
-            Log.Error("usage.db write failed", ex);
+            OnError("usage.db write failed", ex);
             return 0;
         }
     }
