@@ -230,7 +230,13 @@ export function mount(root, ctx) {
     // Fixed small sub-steps keep the springs stable at any frame rate.
     while (dt > 0) { const h = Math.min(dt, 1 / 120); moving = step(h) || moving; dt -= h; }
     draw();
-    if (moving && !ctx.powerSaver) raf = requestAnimationFrame(frame);
+    if (moving && !ctx.powerSaver) {
+      // rafAt = when the pending frame was asked for. Must be refreshed every frame: tick() treats
+      // a request older than 1 s as "frames have stopped" and settles all cubes, which during a
+      // long hover snapped them home every second.
+      rafAt = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
   }
 
   function kick() {
