@@ -79,3 +79,11 @@ SetWindowTheme
 
 // Break nudge: hold it while a fullscreen game/presentation runs (BreakNudge.cs)
 SHQueryUserNotificationState
+
+// Phase 8: toast identity for an unpackaged exe (Notifier.cs)
+SetCurrentProcessExplicitAppUserModelID
+ShellLink
+IShellLinkW
+IPropertyStore
+IPersistFile
+PKEY_AppUserModel_ID

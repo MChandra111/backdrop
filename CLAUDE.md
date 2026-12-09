@@ -76,6 +76,9 @@ If a build fails: read only the error lines (`dotnet build 2>&1 | Select-String 
 - Claude desktop app is MSIX-packaged: AppData of processes Claude launches is redirected to
   `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\`. Runs from the owner's terminal may write a
   different copy → for log-based checks, Claude launches the exe itself (owner quits via tray).
+- Toasts need Start Menu\Programs\Backdrop.lnk with the AppUserModelID (Notifier.cs); a registry-only
+  AUMID fails on Win10. A Claude-launched run writes the .lnk into the redirected AppData → test toasts
+  from the owner's terminal.
 - Running instance locks the exe: ask the owner to Quit from tray (killing skips wallpaper
   refresh); compile-check meanwhile with `dotnet build src/Backdrop.Host -o <scratch dir>`.
 

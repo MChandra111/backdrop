@@ -49,9 +49,9 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   - **Pomodoro** — focus 25 → break 5, a long break 15 after every 4 rounds (all adjustable),
     each phase starting by itself. No ticking digits: the ring counts down around a tomato that
     hops while a round runs; earned rounds show as tomatoes, plus "N pomodoros today". Every phase change is a
-    tray notification — scheduled on the host as a chain, so it still fires under a fullscreen game.
+    Windows notification — scheduled on the host as a chain, so it still fires under a fullscreen game.
   - **Wrap-up** — at 17:00 on weekdays (adjustable) a card asks for "first thing tomorrow", with
-    one tray notification; the next working morning it shows that note until you tick it off.
+    one Windows notification; the next working morning it shows that note until you tick it off.
     Invisible the rest of the day.
 - **Text input for widgets** — keyboard input never reaches the wallpaper, so widgets ask the host
   for a small input dialog (`ctx.prompt`).
@@ -61,8 +61,12 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   notification to minimising the app after 30 s to a block screen for the rest of the day — it
   never kills a process, and a hard-coded list of system processes is never touched.
 - **Break nudge** — after 90 minutes at the screen without a break (5+ minutes locked, asleep or
-  idle) one quiet tray notification, then one every 30 minutes. Time in a fullscreen game counts, but
+  idle) one Windows notification, then one every 30 minutes. Time in a fullscreen game counts, but
   a nudge due then waits until you leave fullscreen, so a game is never interrupted. Settings → Breaks.
+- **Windows notifications** — real toasts under the name "Backdrop" (they stay in Action Center and
+  respect Focus assist); Pomodoro, wrap-up and break reminders stay on screen until dismissed. To get
+  an app identity without an installer, Backdrop keeps a "Backdrop" shortcut in the Start menu.
+  Settings → Breaks has a test button.
 - **Pause blocking** from the tray — unlocks only after a 30-second countdown, lasts an hour.
 - **Cozy look, two moods** — *Sunroom* (cream sky, soft sun, drifting clouds, teal hills, warm paper
   cards, teal and butter accents) and *Dusk* (deep teal, cream text, lamp-yellow accent, a setting sun
@@ -74,7 +78,6 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   while a fullscreen app covers the monitor.
 
 ### Planned
-- **Reminders and a read-only calendar widget.**
 - **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app (later).
 
 ---
@@ -101,6 +104,7 @@ flowchart LR
         Ctx["BackdropContext<br/>lifetime · tray · reconcile"]
         Watch["Watchers<br/>display · Explorer restart ·<br/>foreground/fullscreen · power · lock"]
         Usage["UsageTracker → SQLite<br/>RulesEngine · Enforcer<br/>(notify → minimize → overlay)<br/>BreakNudge"]
+        Notify["Notifier<br/>Windows toasts<br/>(tray balloon fallback)"]
         Input["DesktopInput<br/>low-level mouse hook"]
         Cfg["Config + widget catalog<br/>config.json · manifests"]
         Settings["Settings window"]
@@ -119,6 +123,7 @@ flowchart LR
     Cfg <--> Ctx
     Settings --> Ctx
     Look -- "mood changes" --> Ctx
+    Ctx -- "alarms · nudges · limit warnings" --> Notify
     Ctx --> WW
     WW -- "SetParent" --> Worker
     Icons -. "clicks land here" .-> Input
@@ -178,7 +183,8 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   UsageTracker.cs         foreground segments (lock/sleep/idle aware) → UsageStore (SQLite)
   RulesEngine.cs          pure rule evaluation: limit / blocked hours / always
   Enforcer.cs             escalation: notify → minimize → BlockOverlay; pause
-  BreakNudge.cs           "take a break" tray nudge; held while a fullscreen app is in front
+  BreakNudge.cs           "take a break" nudge; held while a fullscreen app is in front
+  Notifier.cs             Windows toasts (Start-menu shortcut identity), tray balloon fallback
   SettingsForm*.cs        Wallpaper, Usage limits and Breaks sections (side nav)
   Theme.cs                WinForms palette mirroring the CSS tokens, dark title bar
   PromptForm.cs           one-line text input on behalf of a widget (ctx.prompt)
@@ -205,10 +211,10 @@ docs/                     roadmap, decisions log, progress notes
 | 7 | Visual design pass: "Instrument" look (superseded by 7c), design tokens, themed Settings/dialogs/block screen | ✅ Done |
 | 7b | Cube clock: dot-matrix digits of cubes that react to the mouse (spring physics) | ✅ Done |
 | — | Day bar widget removed (owner works from an office; it didn't help) | ✅ Done |
-| — | Break nudge: tray reminder after long stretches, held during fullscreen games | ✅ Done |
+| — | Break nudge: reminder after long stretches, held during fullscreen games | ✅ Done |
 | — | Wrap-up card: "first thing tomorrow" at the end of the workday, shown again next morning | ✅ Done |
 | 7c | Cozy look: Sunroom/Dusk moods (+ Auto), motion levels, animated scene, Nunito, every widget and window restyled | ✅ Done |
-| 8 | Reminders, calendar widget | Planned |
+| 8 | Windows toasts for every notification (calendar widget dropped for now) | ✅ Done |
 | Z | Website limits via browser extension | Later |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -221,7 +227,8 @@ Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 |---|---|
 | Language / runtime | C# 12, .NET 8 (`net8.0-windows10.0.19041.0`) |
 | Desktop host | Windows Forms (tray, settings, window hosting) |
-| Win32 interop | [CsWin32](https://github.com/microsoft/CsWin32) source-generated P/Invoke — `SetParent`, WinEvent and low-level mouse hooks, `EnumDisplayMonitors`, power and session notifications, `QueryFullProcessImageName`, `GetLastInputInfo` |
+| Win32 interop | [CsWin32](https://github.com/microsoft/CsWin32) source-generated P/Invoke — `SetParent`, WinEvent and low-level mouse hooks, `EnumDisplayMonitors`, power and session notifications, `QueryFullProcessImageName`, `GetLastInputInfo`, `ShellLink` + `IPropertyStore` (toast identity) |
+| Notifications | WinRT `Windows.UI.Notifications` toasts from an unpackaged exe |
 | Rendering | Microsoft Edge [WebView2](https://learn.microsoft.com/microsoft-edge/webview2/) in visual hosting mode (`CoreWebView2CompositionController` + DirectComposition, per-monitor DPI) |
 | Widgets | HTML, CSS, vanilla JavaScript ES modules, Shadow DOM, CSS container queries |
 | Host ↔ page | WebView2 web messaging (`PostWebMessageAsJson` / `chrome.webview.postMessage`) |

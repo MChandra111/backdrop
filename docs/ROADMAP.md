@@ -99,9 +99,17 @@ The dark Instrument look felt numbing; the owner picked a warm, gently animated 
 - [x] Owner confirms on screen (moods, motion levels, saver freeze, edit mode, widgets, windows); CPU figures not recorded
 - [x] Owner feedback in the phase: Kanban sparkles + wallpaper ripple on "done", Pomodoro tomato instead of digits, cube clock no longer snaps home mid-hover or clips at the edge
 
-## Phase 8 — Reminders + Calendar
-- [ ] Windows toast reminders
-- [ ] Read-only Google Calendar / Microsoft Graph upcoming-events widget (OAuth, tokens via DPAPI)
+## Phase 8 — Windows toasts
+Owner's scope call: toasts only. No reminders widget; the calendar widget is dropped for now (below).
+- [x] Notifier: real Windows toasts attributed to "Backdrop", tray balloon as fallback
+- [x] Toast identity for the unpackaged exe: Start-menu shortcut carrying the AppUserModelID
+      (the shortcut-free registry key was tried first and fails on Windows 10 22H2)
+- [x] Every notification routed through it; Pomodoro, wrap-up and break nudge stay until dismissed
+- [x] Settings → Breaks: "Send a test notification"
+- [x] Owner confirms the test toast on screen (Pomodoro phase-end toast not separately watched)
+
+Calendar widget (read-only Google / Microsoft Graph events, OAuth + DPAPI tokens): dropped for now
+by the owner on 2026-12-08 ("never busy enough to need a calendar view"). Re-add as a phase if wanted.
 
 <!-- The owner has more phases to add between here and Phase Z. -->
 

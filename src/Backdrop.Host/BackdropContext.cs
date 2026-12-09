@@ -44,6 +44,7 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly BreakNudge _breakNudge;
     private readonly Look _look;
     private readonly ToolStripMenuItem _pauseItem;
+    private readonly Notifier _notifier; // toasts (tray balloon fallback) for everything user-facing
     private PauseBlockingForm? _pauseForm;
     private PromptForm? _prompt; // at most one widget text prompt at a time
     // Timer/countdown alarms requested by widgets, keyed by widget instance: each instance owns a
@@ -94,6 +95,7 @@ internal sealed class BackdropContext : ApplicationContext
             Visible = true,
         };
         _tray.DoubleClick += (_, _) => OpenSettings();
+        _notifier = new Notifier(_tray);
 
         _retryTimer = new System.Windows.Forms.Timer { Interval = RetryIntervalMs };
         _retryTimer.Tick += (_, _) =>
@@ -126,8 +128,7 @@ internal sealed class BackdropContext : ApplicationContext
         _messages.HotkeyPressed += (_, _) => OpenSettings();
         if (!_messages.TryRegisterHotkey(_config.Hotkey))
         {
-            _tray.ShowBalloonTip(5000, "Backdrop",
-                $"The Settings hotkey {_config.Hotkey} is unavailable. Use the tray icon instead.", ToolTipIcon.Warning);
+            _notifier.Show($"The Settings hotkey {_config.Hotkey} is unavailable. Use the tray icon instead.");
         }
 
         _messages.BatterySaverChanged += (_, _) => ApplyPowerState();
@@ -139,13 +140,13 @@ internal sealed class BackdropContext : ApplicationContext
         _usageStore = new UsageStore();
         _tracker = new UsageTracker(_usageStore, ForegroundIsTrueFullscreen);
         _enforcer = new Enforcer(_tracker, () => _config.Rules,
-            text => _tray.ShowBalloonTip(8000, "Backdrop", text, ToolTipIcon.Warning));
+            text => _notifier.Show(text));
         _enforcer.PauseChanged += (_, _) => UpdatePauseUi();
         _foreground.WindowChanged += (_, _) => OnForegroundWindowChanged();
         _messages.SessionLockChanged += (_, locked) => _tracker.SetLocked(locked);
         _messages.SuspendChanged += (_, suspended) => _tracker.SetSuspended(suspended);
         _breakNudge = new BreakNudge(_config.Breaks, _tracker.Away, ForegroundIsTrueFullscreen,
-            text => _tray.ShowBalloonTip(10000, "Backdrop", text, ToolTipIcon.Info));
+            text => _notifier.Show(text, NotifyKind.Reminder, tag: "break"));
         _tracker.AwayChanged += (_, at) => _breakNudge.SetAway(_tracker.Away, at);
         OnForegroundWindowChanged();
 
@@ -606,7 +607,9 @@ internal sealed class BackdropContext : ApplicationContext
                 }
 
                 Log.Info($"Alarm '{id}' fired.");
-                _tray.ShowBalloonTip(10000, "Backdrop", text.Length > 0 ? text : "Timer finished", ToolTipIcon.Info);
+                // Tagged by widget instance: a newer alarm from the same widget replaces an
+                // undismissed older one instead of stacking up.
+                _notifier.Show(text.Length > 0 ? text : "Timer finished", NotifyKind.Reminder, tag: id);
             };
             timers.Add(timer);
             timer.Start();
@@ -720,6 +723,8 @@ internal sealed class BackdropContext : ApplicationContext
             Reconcile(force: true, reason: "settings saved");
             PushAllLayouts();
         };
+        _settings.TestNotificationRequested += (_, _) =>
+            _notifier.Show("Test notification: this is how Backdrop reminds you.", NotifyKind.Reminder, tag: "test");
         _settings.FormClosed += (_, _) => _settings = null;
         _settings.Show();
         _settings.Activate();

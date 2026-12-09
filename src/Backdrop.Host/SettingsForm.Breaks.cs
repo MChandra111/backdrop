@@ -8,6 +8,9 @@ internal sealed partial class SettingsForm
     private NumericUpDown _breaksRepeat = null!;
     private NumericUpDown _breaksAway = null!;
 
+    /// <summary>"Send a test notification" clicked; the host owns the Notifier.</summary>
+    public event EventHandler? TestNotificationRequested;
+
     private Control BuildBreaksPanel(BreakSettings breaks)
     {
         _breaksEnabled = new CheckBox { Text = "Remind me to take a break", AutoSize = true, Checked = breaks.Enabled };
@@ -27,13 +30,20 @@ internal sealed partial class SettingsForm
         layout.Controls.Add(grid);
         layout.Controls.Add(new Label
         {
-            Text = "A quiet tray notification; it never takes focus. Away = locked, asleep or no input. " +
+            Text = "A Windows notification that stays until you dismiss it; it never takes focus. " +
+                   "Away = locked, asleep or no input. " +
                    "Time in a fullscreen game or video counts, but a reminder due then waits until you leave fullscreen.",
             AutoSize = true,
             MaximumSize = new Size(540, 0),
             Margin = new Padding(3, 12, 3, 3),
             ForeColor = SystemColors.GrayText,
         });
+
+        // Applies to every Backdrop notification (Pomodoro, wrap-up, limits), not just breaks;
+        // lives here because this is the section about being notified.
+        var test = new Button { Text = "Send a test notification", AutoSize = true, Margin = new Padding(3, 12, 3, 3) };
+        test.Click += (_, _) => TestNotificationRequested?.Invoke(this, EventArgs.Empty);
+        layout.Controls.Add(test);
         return layout;
 
         static NumericUpDown Minutes(int value, int min, int max) =>
