@@ -100,8 +100,16 @@ internal sealed class PauseBlockingForm : Form
         {
             using var rail = new SolidBrush(Theme.Edge);
             using var fill = new SolidBrush(Theme.Accent);
-            e.Graphics.FillRectangle(rail, ClientRectangle);
-            e.Graphics.FillRectangle(fill, 0, 0, (int)(Width * _fraction), Height);
+            // Rounded bar (the cozy look has no square edges); clear first: the corners show the form.
+            e.Graphics.Clear(Parent?.BackColor ?? Theme.Bg);
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var railPath = Theme.RoundedRect(new RectangleF(0, 0, Width - 1, Height - 1), Height / 2f);
+            e.Graphics.FillPath(rail, railPath);
+            if (_fraction > 0)
+            {
+                using var fillPath = Theme.RoundedRect(new RectangleF(0, 0, Math.Max(Height, (Width - 1) * _fraction), Height - 1), Height / 2f);
+                e.Graphics.FillPath(fill, fillPath);
+            }
         }
     }
 

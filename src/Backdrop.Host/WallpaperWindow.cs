@@ -30,6 +30,8 @@ internal sealed class WallpaperWindow : Form
     private bool _pageLoaded;
     private bool _paused;
     private bool _powerSaver;
+    private object? _look;           // last "look" message (mood + motion), re-sent after a reload
+    private Color _pageBackground = Color.FromArgb(247, 236, 207); // pre-paint fill, follows the mood
     private int _pingCount;
     private bool _mouseInside;
     private Point _lastMovePoint = new(int.MinValue, int.MinValue);
@@ -175,6 +177,21 @@ internal sealed class WallpaperWindow : Form
 
         _powerSaver = saver;
         PostPowerStateToPage();
+    }
+
+    /// <summary>Mood/motion changed: the page swaps its tokens and animation level.</summary>
+    public void SetLook(object message, Color pageBackground)
+    {
+        _look = message;
+        _pageBackground = pageBackground;
+        if (_controller is not null)
+        {
+            // Shown before the page paints (first load, after a resume); match the mood so a
+            // rebuild doesn't flash black behind a cream page.
+            _controller.DefaultBackgroundColor = pageBackground;
+        }
+
+        Post(message);
     }
 
     /// <summary>
@@ -337,7 +354,7 @@ internal sealed class WallpaperWindow : Form
             controller.RootVisualTarget = _composition.Visual;
             _composition.Commit(); // DirectComposition shows nothing until committed
             _controller = controller;
-            controller.DefaultBackgroundColor = Color.Black; // avoids a white flash before the page paints
+            controller.DefaultBackgroundColor = _pageBackground; // avoids a white/black flash before the page paints
             controller.ShouldDetectMonitorScaleChanges = false;
             controller.BoundsMode = CoreWebView2BoundsMode.UseRawPixels;
             controller.RasterizationScale = _monitor.Scale;
@@ -364,6 +381,11 @@ internal sealed class WallpaperWindow : Form
                 _helperWindows?.ApplyAll();
                 PostMonitorInfoToPage();
                 PostPowerStateToPage();
+                if (_look is not null)
+                {
+                    Post(_look); // before the layout, so widgets mount with the right mood
+                }
+
                 if (_layout is not null)
                 {
                     Post(_layout);

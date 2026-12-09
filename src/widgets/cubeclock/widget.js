@@ -23,6 +23,9 @@ const FONT = {
   9: ["01110", "10001", "10001", "01111", "00001", "00010", "01100"],
   ":": ["0", "0", "1", "0", "1", "0", "0"],
 };
+// Look (Phase 7c): soft rounded cubes in --cube shading down to --cube-shade; the colon and the
+// seconds in the second accent (--accent-2, butter / peach). Colours are re-read on a mood change.
+
 // Each font dot is drawn as an SX×SY block of cubes (owner's pick: bold 2×2 strokes).
 const SX = 2, SY = 2, GW = 5 * SX, GH = 7 * SY;
 const cellsOf = (ch) => FONT[ch].flatMap((row, r) => [...row].flatMap((b, c) => (b !== "1" ? [] :
@@ -31,12 +34,14 @@ const cellsOf = (ch) => FONT[ch].flatMap((row, r) => [...row].flatMap((b, c) => 
 // Look and feel, tuned on the preview bench. Sizes are fractions of the cell pitch, so they scale
 // with the widget.
 const GAP = 0.12;        // space between cubes
-const SHADE = 0.62;      // bottom of each cube's gradient: 1 = flat, lower = darker bottom
-const BEVEL = 0.24;      // lit top/left and shaded bottom/right edge, as a fraction of half the cube
-const GHOST = 0.025;     // alpha of unlit cells (0 = hidden)
+const SHADE_FROM = 0.55; // gradient: base colour down to here, then towards the shade colour
+const ROUND = 0.28;      // corner radius as a fraction of the cube's side
+const SHINE = 0.3;       // alpha of the soft highlight along each cube's top
+const GHOST = 0.02;      // alpha of unlit cells, in the ink colour (0 = hidden)
 const SMALL = 0.5;       // seconds are drawn at this fraction of the main digits
 const SIDE_W = 11;       // side column width in main-cell units: two half-size digits + gap
 const SIDE_SEP = 3;      // space between the minutes and the side column
+const BLEED = 3;         // canvas margin outside the widget, in cells (room for scattered cubes)
 const RADIUS = 2.6;      // cursor reach, in cells
 const PUSH = 0.55;       // offset at the cursor while hovering, in cells
 const SHAKE = 1.0, SPIN = 1.0;
@@ -61,10 +66,17 @@ export function mount(root, ctx) {
   const reaction = Math.max(0, Math.min(3, Number(ctx.settings.reaction ?? 1) || 0));
   const changeMode = ["fly", "pop", "snap"].includes(ctx.settings.digitChange) ? ctx.settings.digitChange : "fly";
   const glow = ctx.settings.glow !== false;
-  const css = getComputedStyle(root);
-  const INK = hex(css.getPropertyValue("--ink-1"), [238, 240, 242]);
-  const ACC = hex(css.getPropertyValue("--accent"), [255, 106, 43]);
-  const BG = hex(css.getPropertyValue("--bg-base"), [10, 11, 12]);
+  let CUBE, CUBE_SH, ACC2, ACC2_SH, INK, SHADOW;
+  function readColours() {
+    const css = getComputedStyle(root);
+    CUBE = hex(css.getPropertyValue("--cube"), [54, 153, 143]);
+    CUBE_SH = hex(css.getPropertyValue("--cube-shade"), [31, 108, 101]);
+    ACC2 = hex(css.getPropertyValue("--accent-2"), [242, 185, 91]);
+    ACC2_SH = hex(css.getPropertyValue("--accent-2-shade"), [217, 150, 47]);
+    INK = hex(css.getPropertyValue("--ink-1"), [45, 58, 56]);
+    SHADOW = css.getPropertyValue("--shadow").trim() || "rgba(0,0,0,0.15)";
+  }
+  readColours();
 
   let slots = [], cubes = [], cols = 0, mainCols = 0, side = false, shape = "";
   let P = 10, ox = 0, oy = 0, dpr = 1, cssW = 0, cssH = 0;
@@ -138,13 +150,18 @@ export function mount(root, ctx) {
   }
 
   function layout() {
-    const r = canvas.getBoundingClientRect();
-    cssW = r.width; cssH = r.height; dpr = devicePixelRatio || 1;
+    // The digits fill the widget; the canvas reaches BLEED cells past it on every side so cubes
+    // knocked over the edge stay visible instead of being clipped (the root doesn't clip either).
+    const w = root.clientWidth, h = root.clientHeight;
+    dpr = devicePixelRatio || 1;
+    P = Math.max(2, Math.min(w / (cols + 0.6), h / (GH + 0.6)));
+    const bleed = Math.ceil(BLEED * P);
+    cssW = w + 2 * bleed; cssH = h + 2 * bleed;
+    Object.assign(canvas.style, { left: `${-bleed}px`, top: `${-bleed}px`, width: `${cssW}px`, height: `${cssH}px` });
     canvas.width = Math.max(1, Math.round(cssW * dpr));
     canvas.height = Math.max(1, Math.round(cssH * dpr));
-    P = Math.max(2, Math.min(cssW / (cols + 0.6), cssH / (GH + 0.6)));
-    ox = (cssW - cols * P) / 2;
-    oy = (cssH - GH * P) / 2;
+    ox = bleed + (w - cols * P) / 2;
+    oy = bleed + (h - GH * P) / 2;
     for (const sl of slots) {
       sl.p = sl.small ? P * SMALL : P;
       sl.x0 = ox + sl.col * P;
@@ -153,8 +170,8 @@ export function mount(root, ctx) {
     // Date: top of the side column, two short mono lines, scaled with the digits.
     const sideX = ox + (mainCols + SIDE_SEP) * P;
     dateEl.hidden = !showDate || !side;
-    dateEl.style.left = `${sideX}px`;
-    dateEl.style.top = `${oy}px`;
+    dateEl.style.left = `${sideX - bleed}px`; // the date is positioned in the root, not the canvas
+    dateEl.style.top = `${oy - bleed}px`;
     dateEl.style.width = `${SIDE_W * P}px`;
     dateEl.style.fontSize = `${Math.max(13, P * 1.6)}px`;
     // Unlit cells never move: paint them once into an offscreen canvas and blit it per frame
@@ -162,12 +179,14 @@ export function mount(root, ctx) {
     ghostCanvas.width = canvas.width; ghostCanvas.height = canvas.height;
     const gg = ghostCanvas.getContext("2d");
     gg.setTransform(dpr, 0, 0, dpr, 0, 0);
-    gg.fillStyle = `rgba(255,255,255,${GHOST})`;
+    gg.fillStyle = `rgba(${INK[0]},${INK[1]},${INK[2]},${GHOST})`;
     for (const sl of slots) {
       if (sl.colon || GHOST <= 0) continue;
       const size = sl.p * (1 - GAP);
       for (let i = 0; i < GW * GH; i++) {
-        gg.fillRect(sl.x0 + ((i % GW) + 0.5) * sl.p - size / 2, sl.y0 + (((i / GW) | 0) + 0.5) * sl.p - size / 2, size, size);
+        gg.beginPath();
+        gg.roundRect(sl.x0 + ((i % GW) + 0.5) * sl.p - size / 2, sl.y0 + (((i / GW) | 0) + 0.5) * sl.p - size / 2, size, size, size * ROUND);
+        gg.fill();
       }
     }
     for (const q of cubes) { q.x = q.y = q.vx = q.vy = 0; }
@@ -217,7 +236,13 @@ export function mount(root, ctx) {
     // Fixed small sub-steps keep the springs stable at any frame rate.
     while (dt > 0) { const h = Math.min(dt, 1 / 120); moving = step(h) || moving; dt -= h; }
     draw();
-    if (moving && !ctx.powerSaver) raf = requestAnimationFrame(frame);
+    if (moving && !ctx.powerSaver) {
+      // rafAt = when the pending frame was asked for. Must be refreshed every frame: tick() treats
+      // a request older than 1 s as "frames have stopped" and settles all cubes, which during a
+      // long hover snapped them home every second.
+      rafAt = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
   }
 
   function kick() {
@@ -241,27 +266,38 @@ export function mount(root, ctx) {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, cssW, cssH);
     if (GHOST > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ghostCanvas, 0, 0); }
-    // Flat 2D cubes, each shaded with a top-to-bottom gradient plus a bevel. Drawn in the cube's own frame
-    // (translate + rotate via setTransform) so a tumbling cube is just a rotated square.
+    // Soft rounded cubes: a small drop shadow, a top-to-bottom gradient and a highlight along the
+    // top. Drawn in the cube's own frame (translate + rotate via setTransform) so a tumbling cube
+    // is just a rotated rounded square.
     for (const q of cubes) {
       const p = q.slot.p, s = (p * (1 - GAP) * q.s) / 2;
       if (s < 0.15) continue;
       const cx = homeX(q) + q.x, cy = homeY(q) + q.y;
       const co = Math.cos(q.a) * dpr, si = Math.sin(q.a) * dpr;
       g.setTransform(co, si, -si, co, cx * dpr, cy * dpr);
+      const accent = q.slot.colon || q.slot.small;
       const heat = glow ? Math.min(1, Math.hypot(q.x, q.y) / (p * 0.9) + Math.hypot(q.vx, q.vy) / (p * 16)) : 0;
-      const base = heat > 0.01 ? mix(INK, ACC, heat) : INK;
+      // Moving cubes warm up: main cubes towards the second accent, accent cubes towards white.
+      let base = accent ? ACC2 : CUBE, shade = accent ? ACC2_SH : CUBE_SH;
+      if (heat > 0.01) {
+        const to = accent ? mix(ACC2, [255, 255, 255], 0.5) : ACC2;
+        base = mix(base, to, heat); shade = mix(shade, to, heat * 0.6);
+      }
+      const r = 2 * s * ROUND;
+      if (s > 2) {
+        g.fillStyle = SHADOW;
+        g.beginPath(); g.roundRect(-s, -s + s * 0.18, 2 * s, 2 * s, r); g.fill();
+      }
       const grad = g.createLinearGradient(0, -s, 0, s);
       grad.addColorStop(0, rgb(base));
-      grad.addColorStop(1, rgb(mix(BG, base, SHADE)));
+      grad.addColorStop(SHADE_FROM, rgb(base));
+      grad.addColorStop(1, rgb(shade));
       g.fillStyle = grad;
-      g.fillRect(-s, -s, 2 * s, 2 * s);
+      g.beginPath(); g.roundRect(-s, -s, 2 * s, 2 * s, r); g.fill();
       if (s > 2) {
-        const b = Math.max(1, s * BEVEL);
-        g.fillStyle = rgb(mix(base, [255, 255, 255], 0.35));            // lit top and left edges
-        g.fillRect(-s, -s, 2 * s, b); g.fillRect(-s, -s, b, 2 * s);
-        g.fillStyle = rgb(mix(BG, base, 0.38));                          // shaded bottom and right edges
-        g.fillRect(-s + b, s - b, 2 * s - b, b); g.fillRect(s - b, -s + b, b, 2 * s - b);
+        const b = Math.max(1, s * 0.22);
+        g.fillStyle = `rgba(255,255,255,${SHINE})`;
+        g.beginPath(); g.roundRect(-s + r * 0.6, -s + b * 0.4, 2 * s - r * 1.2, b, b / 2); g.fill();
       }
     }
   }
@@ -292,8 +328,10 @@ export function mount(root, ctx) {
     kick();
   }
   function onLeave() { field = null; lastMove = null; kick(); }
-  canvas.addEventListener("pointermove", onMove);
-  canvas.addEventListener("pointerleave", onLeave);
+  // Listen on the root, not the canvas: the canvas overhangs neighbouring widgets and must not
+  // take their mouse input (it has pointer-events: none). Coordinates still map to the canvas.
+  root.addEventListener("pointermove", onMove);
+  root.addEventListener("pointerleave", onLeave);
 
   // ------------------------------------------------------------ clock
   const wdFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
@@ -322,8 +360,10 @@ export function mount(root, ctx) {
   }
 
   ctx.onPowerChange(() => { settleNow(); tick(false); });
+  // Mood change: new token colours; layout() repaints the unlit cells and the cubes.
+  ctx.onLookChange?.(() => { readColours(); layout(); });
   const ro = new ResizeObserver(() => layout());
-  ro.observe(canvas);
+  ro.observe(root);
   tick(false);
 
   return {
@@ -331,8 +371,8 @@ export function mount(root, ctx) {
       clearTimeout(timer);
       cancelAnimationFrame(raf);
       ro.disconnect();
-      canvas.removeEventListener("pointermove", onMove);
-      canvas.removeEventListener("pointerleave", onLeave);
+      root.removeEventListener("pointermove", onMove);
+      root.removeEventListener("pointerleave", onLeave);
     },
   };
 }

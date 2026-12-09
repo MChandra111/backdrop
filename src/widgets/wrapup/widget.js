@@ -37,13 +37,14 @@ export function mount(root, ctx) {
     root.replaceChildren();
     root.classList.toggle("bare", v === "hidden");
     if (v === "ask") {
-      root.append(el("div", "title", `wrap up · ${dateLabel(now)}`), el("div", "label", "First thing tomorrow"));
+      root.append(el("span", "mug", "☕"), el("div", "title", `Wrap up · ${dateLabel(now)}`), el("div", "label ask", "First thing tomorrow?"),
+        el("div", "sub", "One small, concrete step."));
       root.append(actions(button("Not today", false, () => answer(null)), button("+ Write it", true, write)));
     } else if (v === "written") {
-      root.append(el("div", "title", "wrap up"), el("div", "label", "Tomorrow, first"), el("div", "note", s.note));
+      root.append(el("span", "mug", "☕"), el("div", "title", "Wrap up"), el("div", "label", "Tomorrow, first"), el("div", "note", s.note));
       root.append(actions(button("Edit", false, write)));
     } else if (v === "morning") {
-      root.append(el("div", "title", `today · ${dateLabel(now)}`), el("div", "label", "First thing"), el("div", "note", s.note));
+      root.append(el("div", "title", `Today · ${dateLabel(now)}`), el("div", "label", "First thing"), el("div", "note", s.note));
       root.append(actions(button("✓ Done", true, () => { s.done = true; save(); draw(); })));
     }
     scheduleAlarm(now);
@@ -113,7 +114,7 @@ function dayKey(d) {
 }
 
 function dateLabel(d) {
-  return d.toLocaleDateString(undefined, { weekday: "short", day: "2-digit", month: "short" }).toLowerCase();
+  return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
 
 /** "HH:MM" → minutes since midnight, or null. */

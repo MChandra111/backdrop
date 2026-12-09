@@ -1,64 +1,226 @@
-/* Phase 7 "Instrument" look. Design tokens live on :root as CSS custom properties; custom
-   properties inherit into each widget's shadow root, so widget-base.css and every widget.css read
-   the same values. Change the look here, not in the widgets. */
+/* Phase 7c "cozy" look: two moods (Sunroom by day, Dusk in the evening) and three motion levels.
+   Design tokens are CSS custom properties on body; they inherit into each widget's shadow root, so
+   widget-base.css and every widget.css read the same values. Change the look here, not in the
+   widgets. The host sends {type:"look", mood, motion}; dashboard.js mirrors it as
+   body[data-mood] / body[data-motion]. */
 
-/* Bundled OFL fonts (wwwroot/fonts, licenses alongside) — no network at runtime. Faces declared in
+/* Bundled OFL font (wwwroot/fonts, license alongside) — no network at runtime. Faces declared in
    the document are usable inside shadow roots. Glyphs outside the latin subset fall back per glyph. */
-@font-face { font-family: "JetBrains Mono"; font-weight: 300; font-display: swap; src: url("fonts/jetbrains-mono-300.woff2") format("woff2"); }
-@font-face { font-family: "JetBrains Mono"; font-weight: 500; font-display: swap; src: url("fonts/jetbrains-mono-500.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("fonts/ibm-plex-sans-400.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Sans"; font-weight: 500; font-display: swap; src: url("fonts/ibm-plex-sans-500.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 400; font-display: swap; src: url("fonts/nunito-400.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 600; font-display: swap; src: url("fonts/nunito-600.woff2") format("woff2"); }
+@font-face { font-family: "Nunito"; font-weight: 800; font-display: swap; src: url("fonts/nunito-800.woff2") format("woff2"); }
 
-:root {
-  /* Type */
-  --font-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
-  --font-num: "JetBrains Mono", Consolas, monospace;
+/* ------------------------------------------------------------------ tokens: shared */
+body {
+  --font-ui: "Nunito", "Segoe UI", system-ui, sans-serif;
+  /* One rounded face for everything; ticking digits add tabular-nums (see .num). */
+  --font-num: "Nunito", "Segoe UI", system-ui, sans-serif;
 
-  /* Ink: primary text stays near-opaque for at-a-glance reading. */
-  --ink-1: #eef0f2;
-  --ink-2: rgba(238, 240, 242, 0.7);
-  --ink-3: rgba(238, 240, 242, 0.4);
-
-  /* One signal colour; a cool secondary for breaks; status colours. */
-  --accent: #ff6a2b;
-  --accent-ink: #1a0800;            /* text on an accent fill */
-  --accent-soft: rgba(255, 106, 43, 0.14);
-  --break: #7fd1ff;
-  --warn: #ffc53d;
-  --danger: #ff4d4d;
-
-  /* Surfaces */
-  --bg-base: #0a0b0c;
-  --card: rgba(14, 16, 18, 0.78);
-  --card-solid: #121416;
-  --card-edge: rgba(255, 255, 255, 0.15);
-  --edge-strong: rgba(255, 255, 255, 0.3);
-  --fill-1: rgba(255, 255, 255, 0.03);  /* columns, wells */
-  --fill-2: rgba(255, 255, 255, 0.055); /* cards inside cards */
-  --fill-3: rgba(255, 255, 255, 0.1);   /* hover */
-  --rail: rgba(255, 255, 255, 0.1);     /* empty part of bars/rings */
-  --rail-fill: rgba(255, 255, 255, 0.28);
-
-  /* Shape and density */
-  --radius: 3px;
-  --pad: 14px 16px;
+  --radius: 24px;     /* cards */
+  --radius-sm: 14px;  /* cards inside cards, inputs */
+  --pad: 18px 20px;
   --gap: 10px;
 }
+
+/* ------------------------------------------------------------------ tokens: Sunroom (default) */
+body, body[data-mood="sunroom"] {
+  --ink-1: #2d3a38;
+  --ink-2: #5d6b67;
+  --ink-3: #8e9893;
+
+  --accent: #2f8f86;                  /* teal */
+  --accent-ink: #fffaf0;              /* text on an accent fill */
+  --accent-soft: rgba(47, 143, 134, 0.12);
+  --accent-glow: rgba(47, 143, 134, 0.35);
+  --accent-2: #f2b95b;                /* butter: dots, colon, seconds */
+  --accent-2-shade: #d9962f;
+  --break: #f2b95b;                   /* Pomodoro breaks */
+  --warn: #f2b95b;
+  --danger: #f19a7a;                  /* peach, never alarm-red */
+  --danger-ink: #c85f3d;
+
+  --card: rgba(255, 251, 240, 0.8);   /* no backdrop blur (see DECISIONS): a denser fill instead */
+  --card-solid: #fffaf0;
+  --card-edge: rgba(160, 130, 80, 0.18);
+  --edge-strong: rgba(120, 100, 60, 0.3);
+  --fill-1: rgba(244, 233, 206, 0.7); /* columns, wells */
+  --fill-2: #fffaf0;                  /* cards inside cards */
+  --fill-3: rgba(47, 143, 134, 0.08); /* hover */
+  --doing: #e3f3ef;
+  --rail: rgba(47, 90, 85, 0.12);     /* empty part of bars/rings */
+  --rail-fill: #2f8f86;
+  --shadow: rgba(120, 90, 40, 0.16);
+  --cube: #36998f;
+  --cube-shade: #1f6c65;
+
+  /* Scene */
+  --sky: linear-gradient(180deg, #fbe9b7 0%, #f8edd2 45%, #f5e6c6 100%);
+  --sun-1: #fff6cf;
+  --sun-2: rgba(255, 214, 120, 0.55);
+  --hill-1: #9fcfc4;
+  --hill-2: #7bbab0;
+  --cloud: rgba(255, 255, 255, 0.75);
+  --mote: #fff3b8;
+}
+
+/* ------------------------------------------------------------------ tokens: Dusk */
+body[data-mood="dusk"] {
+  --ink-1: #f8eed6;
+  --ink-2: #cfd8c9;
+  --ink-3: #8fa59c;
+
+  --accent: #f3d27a;                  /* lamp yellow */
+  --accent-ink: #1f3b38;
+  --accent-soft: rgba(243, 210, 122, 0.14);
+  --accent-glow: rgba(243, 210, 122, 0.35);
+  --accent-2: #f2a07b;                /* peach */
+  --accent-2-shade: #d0785a;
+  --break: #f2a07b;
+  --warn: #f5b86a;
+  --danger: #f2a07b;
+  --danger-ink: #ffb393;
+
+  --card: rgba(26, 64, 64, 0.8);
+  --card-solid: #1f4645;
+  --card-edge: rgba(255, 236, 200, 0.18);
+  --edge-strong: rgba(255, 236, 200, 0.32);
+  --fill-1: rgba(255, 240, 210, 0.06);
+  --fill-2: rgba(252, 243, 222, 0.1);
+  --fill-3: rgba(255, 240, 200, 0.14);
+  --doing: rgba(243, 210, 122, 0.16);
+  --rail: rgba(255, 240, 200, 0.14);
+  --rail-fill: #f3d27a;
+  --shadow: rgba(0, 0, 0, 0.25);
+  --cube: #f8ecca;
+  --cube-shade: #cdb47c;
+
+  --sky: linear-gradient(180deg, #123c40 0%, #1d5551 50%, #2b6a60 100%);
+  --sun-1: #ffe3a3;
+  --sun-2: rgba(255, 190, 120, 0.35);
+  --hill-1: #0f3236;
+  --hill-2: #0b2a2d;
+  --cloud: rgba(255, 230, 190, 0.12);
+  --mote: #ffe48a;                    /* fireflies */
+}
+
+/* ------------------------------------------------------------------ motion switches
+   Ambient animations read these instead of checking the level themselves:
+   --ambient-state  animation-play-state of everything that drifts/pulses. Paused animations cost
+                    nothing; battery saver and Still pause them (the host also hides + suspends the
+                    whole WebView while a fullscreen app covers the monitor).
+   --card-bob       Lively only: the slow bob of panels (animation name, or none).
+   --card-lift      Gentle/Lively: the small lift under the mouse (a transform, or none).
+   --ambient-on     1, or 0 where a purely decorative moving thing should vanish (mug steam). */
+body { --ambient-state: running; --ambient-on: 1; --card-bob: none; --card-lift: translateY(-3px) rotate(-0.4deg); }
+body[data-motion="lively"] { --card-bob: bob; }
+body[data-motion="still"], body.saver { --ambient-state: paused; --ambient-on: 0; --card-bob: none; --card-lift: none; }
+body.editing { --card-bob: none; --card-lift: none; }
 
 html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  /* Static dot grid over a dark gradient: painted once, nothing animates. */
-  background:
-    radial-gradient(circle, rgba(255, 255, 255, 0.07) 1px, transparent 1.3px) 0 0 / 27px 27px,
-    linear-gradient(180deg, #111316, var(--bg-base));
+}
+
+body {
+  background: var(--sky);
   color: var(--ink-1);
   font-family: var(--font-ui);
   user-select: none;
   cursor: default;
 }
 
+/* ------------------------------------------------------------------ scene
+   Painted once behind the grid; only transform/opacity animate (compositor-only, no layout or
+   repaint per frame). dashboard.js adds the motes once. */
+#scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+#scene * { animation-play-state: var(--ambient-state); }
+
+.sun {
+  position: absolute;
+  left: 61%;
+  top: -13%;
+  width: 27vw;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--sun-1) 0%, var(--sun-2) 45%, transparent 70%);
+  animation: breathe 9s ease-in-out infinite;
+  will-change: transform;
+}
+body[data-mood="dusk"] .sun { left: 73%; top: 52%; width: 32vw; }
+
+.hill {
+  position: absolute;
+  border-radius: 50% 50% 0 0;
+}
+.hill.h1 { left: -10%; width: 120%; height: 48vh; bottom: -28vh; background: var(--hill-1); }
+.hill.h2 { left: 30%; width: 90%; height: 41vh; bottom: -27vh; background: var(--hill-2); }
+
+.cloud {
+  position: absolute;
+  left: 0;
+  height: 70px;
+  border-radius: 40px;
+  background: var(--cloud);
+  /* Static blur on its own layer: rasterised once, then only translated. */
+  filter: blur(2px);
+  animation: drift 120s linear infinite;
+  will-change: transform;
+}
+.cloud::before, .cloud::after { content: ""; position: absolute; border-radius: 50%; background: inherit; }
+.cloud::before { width: 90px; height: 90px; left: 30px; top: -40px; }
+.cloud::after { width: 70px; height: 70px; left: 100px; top: -26px; }
+.cloud.c1 { top: 11%; width: 240px; }
+.cloud.c2 { top: 24%; width: 180px; animation-duration: 160s; animation-delay: -70s; }
+
+.mote {
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  background: var(--mote);
+  box-shadow: 0 0 12px var(--mote);
+  opacity: 0;
+  animation: float var(--d) ease-in-out var(--dl) infinite;
+  will-change: transform, opacity;
+}
+/* Gentle shows the first 10, Lively all of them, Still none. */
+body[data-motion="still"] .mote, body:not([data-motion="lively"]) .mote:nth-of-type(n + 11) { display: none; }
+
+@keyframes breathe { 50% { transform: scale(1.04); } }
+@keyframes drift { from { transform: translateX(-300px); } to { transform: translateX(calc(100vw + 300px)); } }
+@keyframes float {
+  0% { opacity: 0; transform: translate(0, 0); }
+  20% { opacity: 0.9; }
+  80% { opacity: 0.7; }
+  100% { opacity: 0; transform: translate(var(--x), -220px); }
+}
+
+/* One-shot ripple (ctx.ripple): a soft ring, scaled from 240px to cover the screen. */
+#fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.ripple {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 58%, color-mix(in srgb, var(--accent-2) 55%, transparent) 66%,
+              color-mix(in srgb, var(--mote) 45%, transparent) 70%, transparent 76%);
+  opacity: 0;
+  animation: ripple 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+@keyframes ripple {
+  0% { transform: scale(0.05); opacity: 0.9; }
+  100% { transform: scale(var(--to)); opacity: 0; }
+}
+
+/* ------------------------------------------------------------------ grid and widgets */
 #grid {
   position: absolute;
   inset: 0;
@@ -67,8 +229,8 @@ html, body {
 /* Edit mode: show the grid cells faintly so snapping is visible. */
 body.editing #grid {
   background-image:
-    linear-gradient(rgba(255, 106, 43, 0.12) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 106, 43, 0.12) 1px, transparent 1px);
+    linear-gradient(color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent) 1px, transparent 1px);
   background-size: var(--pitch) var(--pitch);
   background-position: var(--pad-px) var(--pad-px);
 }
@@ -89,48 +251,54 @@ body.editing #grid {
   display: none;
   position: absolute;
   inset: 0;
-  border: 1.5px dashed var(--accent);
+  border: 2px dashed var(--accent);
   border-radius: var(--radius);
-  background: rgba(255, 106, 43, 0.08);
+  background: var(--accent-soft);
   cursor: move;
 }
 
 body.editing .widget > .edit-overlay { display: block; }
-.widget.invalid > .edit-overlay { border-color: var(--danger); background: rgba(255, 77, 77, 0.14); }
+.widget.invalid > .edit-overlay {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+}
 
 .edit-overlay .label {
   position: absolute;
-  left: 8px;
-  top: 8px;
-  padding: 2px 8px;
-  font: 500 13px var(--font-num);
+  left: 12px;
+  top: 12px;
+  padding: 3px 12px;
+  font: 700 14px var(--font-ui);
   color: var(--ink-1);
   background: var(--card-solid);
-  border-radius: var(--radius);
+  border-radius: 999px;
+  box-shadow: 0 4px 12px var(--shadow);
 }
 
 .edit-overlay .resize {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 20px;
-  height: 20px;
+  right: 6px;
+  bottom: 6px;
+  width: 18px;
+  height: 18px;
   cursor: nwse-resize;
-  background: linear-gradient(135deg, transparent 50%, var(--accent) 50%);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 2px 8px var(--accent-glow);
 }
 
 .widget-error {
-  padding: 10px;
-  font-size: 13px;
-  color: #ffb4b4;
-  background: rgba(80, 0, 0, 0.45);
-  border: 1px solid rgba(255, 77, 77, 0.5);
+  padding: 14px;
+  font-size: 14px;
+  color: var(--danger-ink);
+  background: var(--card-solid);
+  border: 1px solid var(--danger);
   border-radius: var(--radius);
   height: 100%;
   box-sizing: border-box;
 }
 
-/* Only the Edit layout pill remains; it sits low-key until hovered. */
+/* Only the Edit layout pill remains. */
 .toolbar {
   position: absolute;
   right: 24px;
@@ -141,16 +309,17 @@ body.editing .widget > .edit-overlay { display: block; }
 }
 
 .toolbar button {
-  font: 500 13px var(--font-num);
-  padding: 6px 14px;
+  font: 700 15px var(--font-ui);
+  padding: 8px 18px;
   color: var(--ink-2);
   background: var(--card);
   border: 1px solid var(--card-edge);
   border-radius: 999px;
+  box-shadow: 0 6px 16px var(--shadow);
   cursor: pointer;
 }
 
 /* Visible hover/pressed states prove that forwarded mouse moves and clicks arrive. */
 .toolbar button:hover { color: var(--ink-1); border-color: var(--edge-strong); }
 .toolbar button:active { background: var(--accent-soft); }
-body.editing #editBtn { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+body.editing #editBtn { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: 0 4px 12px var(--accent-glow); }

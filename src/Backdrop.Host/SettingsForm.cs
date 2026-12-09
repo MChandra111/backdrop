@@ -8,7 +8,7 @@ internal sealed record WidgetChoice(string WidgetId, Dictionary<string, JsonElem
 /// <summary>What the Settings dialog changed. Widgets: monitor id → enabled widgets.</summary>
 internal sealed record SettingsResult(
     MonitorSelection Monitors, Dictionary<string, List<WidgetChoice>> Widgets, List<UsageRule> Rules,
-    BreakSettings Breaks);
+    BreakSettings Breaks, AppearanceSettings Appearance);
 
 /// <summary>
 /// Settings window. Unlike every other Backdrop window this is a normal top-level window (taskbar
@@ -116,13 +116,16 @@ internal sealed partial class SettingsForm : Form
         rulesPage.Controls.Add(BuildRulesPanel(config.Rules, knownApps));
         var breaksPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill, Visible = false };
         breaksPage.Controls.Add(BuildBreaksPanel(config.Breaks));
-        pages.Controls.AddRange([wallpaperPage, rulesPage, breaksPage]);
+        var lookPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill, Visible = false };
+        lookPage.Controls.Add(BuildLookPanel(config.Appearance));
+        pages.Controls.AddRange([wallpaperPage, rulesPage, breaksPage, lookPage]);
 
         var nav = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 12, 0) };
-        nav.Controls.Add(new Label { Text = "backdrop · settings", AutoSize = true, Font = Theme.Num(10f), ForeColor = Theme.Accent, Margin = new Padding(4, 6, 3, 14) });
+        nav.Controls.Add(new Label { Text = "Backdrop", AutoSize = true, Font = Theme.Ui(13f, FontStyle.Bold), ForeColor = Theme.Accent, Margin = new Padding(4, 6, 3, 14) });
         nav.Controls.Add(NavButton("Wallpaper", wallpaperPage, selected: true));
         nav.Controls.Add(NavButton("Usage limits", rulesPage, selected: false));
         nav.Controls.Add(NavButton("Breaks", breaksPage, selected: false));
+        nav.Controls.Add(NavButton("Look", lookPage, selected: false));
 
         var outer = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
         outer.Controls.Add(nav, 0, 0);
@@ -147,6 +150,15 @@ internal sealed partial class SettingsForm : Form
     }
 
     public event EventHandler<SettingsResult>? Saved;
+
+    /// <summary>The mood changed while this window is open (Auto crossed day/dusk): recolour it.</summary>
+    public void Retheme()
+    {
+        if (!IsDisposed)
+        {
+            Theme.Retheme(this);
+        }
+    }
 
     /// <summary>Called after a display change while the window is open; keeps the user's ticks.</summary>
     public void RefreshMonitors(IReadOnlyList<MonitorInfo> monitors)
@@ -336,20 +348,30 @@ internal sealed partial class SettingsForm : Form
             ForeColor = Theme.Ink2,
         };
         button.FlatAppearance.BorderSize = 0;
-        button.FlatAppearance.CheckedBackColor = Theme.Surface;
-        button.FlatAppearance.MouseOverBackColor = Theme.Hover;
         button.CheckedChanged += (_, _) =>
         {
             page.Visible = button.Checked;
-            button.ForeColor = button.Checked ? Theme.Ink : Theme.Ink2;
+            button.Invalidate();
         };
+        button.MouseEnter += (_, _) => button.Invalidate();
+        button.MouseLeave += (_, _) => button.Invalidate();
+        // Painted over the flat toggle: a rounded pill, tinted when selected (WinForms can't round).
         button.Paint += (_, e) =>
         {
-            if (button.Checked)
+            var p = Theme.Current;
+            bool hover = button.ClientRectangle.Contains(button.PointToClient(Cursor.Position));
+            e.Graphics.Clear(button.Parent?.BackColor ?? p.Bg);
+            if (button.Checked || hover)
             {
-                using var bar = new SolidBrush(Theme.Accent);
-                e.Graphics.FillRectangle(bar, 0, 0, Math.Max(2, button.DeviceDpi / 48), button.Height);
+                e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                using var path = Theme.RoundedRect(new RectangleF(0, 0, button.Width - 1, button.Height - 1), button.Height / 2f);
+                using var fill = new SolidBrush(button.Checked ? p.AccentSoft : p.Hover);
+                e.Graphics.FillPath(fill, path);
             }
+
+            var text = new Rectangle(button.Padding.Left, 0, button.Width - button.Padding.Left, button.Height);
+            TextRenderer.DrawText(e.Graphics, button.Text, button.Font, text, button.Checked ? p.Ink : p.Ink2,
+                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.SingleLine);
         };
         button.Checked = selected;
         return button;
@@ -374,7 +396,7 @@ internal sealed partial class SettingsForm : Form
             kv => kv.Key,
             kv => kv.Value.Select(w => new WidgetChoice(w.Key, w.Value)).ToList(),
             StringComparer.OrdinalIgnoreCase);
-        Saved?.Invoke(this, new SettingsResult(monitors, widgets, rules, CollectBreaks()));
+        Saved?.Invoke(this, new SettingsResult(monitors, widgets, rules, CollectBreaks(), CollectAppearance()));
         Close();
     }
 

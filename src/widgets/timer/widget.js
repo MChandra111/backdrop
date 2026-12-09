@@ -33,7 +33,7 @@ export function mount(root, ctx) {
         <circle class="ring" cx="60" cy="60" r="${RING_R}" transform="rotate(-90 60 60)"
                 stroke-dasharray="${RING_C}"></circle>
       </svg>
-      <div class="center"><div class="display num"></div><div class="caption"></div></div>
+      <div class="center"><div class="tomato" aria-hidden="true">🍅</div></div>
     </div>
     <div class="side">
       <div class="title">Pomodoro</div>
@@ -41,8 +41,6 @@ export function mount(root, ctx) {
       <div class="today"></div>
       <div class="row controls"></div>
     </div>`;
-  const display = root.querySelector(".display");
-  const caption = root.querySelector(".caption");
   const ring = root.querySelector(".ring");
   const disc = root.querySelector(".disc");
   const dots = root.querySelector(".dots");
@@ -186,13 +184,6 @@ export function mount(root, ctx) {
 
   // ------------------------------------------------------------------ rendering
 
-  function fmt(ms) {
-    const total = Math.ceil(ms / 1000);
-    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), sec = total % 60;
-    const mm = String(m).padStart(2, "0"), ss = String(sec).padStart(2, "0");
-    return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-  }
-
   function renderControls() {
     shownKey = `${s.status}|${s.k}`;
     controls.replaceChildren();
@@ -215,6 +206,7 @@ export function mount(root, ctx) {
     for (let r = 0; r < rounds; r++) {
       const d = document.createElement("span");
       d.className = r < done ? "dot done" : r === current ? "dot current" : "dot";
+      d.textContent = "🍅";
       dots.append(d);
     }
     dots.title = `${done} of ${rounds} before the long break`;
@@ -242,13 +234,10 @@ export function mount(root, ctx) {
     const kind = kindOf(s.k);
     const left = s.status === "running" ? s.phaseStart + dur(s.k) - now()
       : s.status === "paused" ? s.remainingMs : dur(s.k);
-    display.textContent = fmt(Math.max(0, left));
     setRing(left / dur(s.k));
-    const label = { focus: "Focus", short: "Break", long: "Long break" }[kind];
-    caption.textContent = s.status === "paused" ? "Paused"
-      : s.status === "idle" ? (s.setDone ? "Set done" : "Ready") : label;
     root.classList.toggle("break", kind !== "focus" && s.status !== "idle");
     root.classList.toggle("idle", s.status === "idle");
+    root.classList.toggle("running", s.status === "running"); // the tomato hops (CSS)
     renderDots();
     const n = s.day === dayKey(now()) ? s.count : 0;
     today.textContent = n === 1 ? "1 pomodoro today" : `${n} pomodoros today`;
@@ -259,7 +248,8 @@ export function mount(root, ctx) {
       const ahead = chainEnds.filter((e) => e > now()).length;
       if (!stopAfterSet && ahead < TOP_UP_BELOW && now() - s.phaseStart > 5000) scheduleChain();
       // Tick only while running; coarser under battery saver.
-      tick = setTimeout(update, ctx.powerSaver ? 1000 : 250);
+      // Only the ring moves now (no digits): once a second is plenty, every 5 s under battery saver.
+      tick = setTimeout(update, ctx.powerSaver ? 5000 : 1000);
     }
   }
 

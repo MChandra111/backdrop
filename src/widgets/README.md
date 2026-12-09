@@ -27,15 +27,21 @@ in WebView2 localStorage), `setAlarm(epochMs | null, text)` or `setAlarm([{at, t
 instance; each call replaces the instance's alarms — see timer/ for a chain of phase ends),
 `onUsage(fn)` + `requestUsage()` (today's per-app foreground time from the host; see screentime/),
 `prompt(title, placeholder) → Promise<string | null>` (a one-line text input dialog shown by the
-host — the only way to get typed text, see kanban/; null when cancelled or empty, ≤ 200 chars).
+host — the only way to get typed text, see kanban/; null when cancelled or empty, ≤ 200 chars),
+`mood` ("sunroom" | "dusk") + `motion` ("still" | "gentle" | "lively") + `onLookChange(fn)` (only for
+colours drawn in code, e.g. cubeclock's canvas — CSS tokens switch by themselves), and
+`ripple(x, y)` (a one-shot ripple across the wallpaper from a page point; skipped at Still / saver).
 
 Rules: plain JS, no build step; no network; keep idle CPU at zero (timers only while something
 changes, coarser when `ctx.powerSaver`). Keyboard input is not forwarded to the wallpaper — mouse only.
 
 Look: style with the design tokens from `src/Backdrop.Host/wwwroot/dashboard.css` (`var(--ink-1)`,
-`--accent`, `--break`, `--warn`, `--danger`, `--rail`, `--font-num`, `--radius`, …) — they inherit into
+`--accent`, `--accent-2`, `--break`, `--warn`, `--danger`, `--rail`, `--card-solid`, `--font-num`,
+`--radius`, `--radius-sm`, …) — they inherit into
 the shadow root — instead of hard-coded colours or fonts. `widget-base.css` already gives `.root` the
-panel and corner mark, `.title` the label style, `button`/`button.primary`, and `.num` (mono, tabular).
+rounded panel, `.title` the heading with its dot, pill `button`/`button.primary`, and `.num` (bold,
+tabular digits). Ambient animation: set `animation-play-state: var(--ambient-state)` (paused at
+Still and under battery saver) and transform/opacity only.
 Text no smaller than 13px.
 A widget that only matters at certain times can hide itself between them: toggle `.bare` on `.root`
 and leave it empty (see wrapup/); in "Edit layout" its outline and name still show.

@@ -42,6 +42,7 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly UsageTracker _tracker;
     private readonly Enforcer _enforcer;
     private readonly BreakNudge _breakNudge;
+    private readonly Look _look;
     private readonly ToolStripMenuItem _pauseItem;
     private PauseBlockingForm? _pauseForm;
     private PromptForm? _prompt; // at most one widget text prompt at a time
@@ -61,6 +62,9 @@ internal sealed class BackdropContext : ApplicationContext
         // thread; make sure it exists now so we can queue work back onto the UI thread later.
         _uiContext = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         _config = ConfigStore.Load();
+        _look = new Look(_config.Appearance);
+        Theme.SetMood(_look.Mood);
+        _look.Changed += (_, _) => ApplyLook();
         _catalog = WidgetCatalog.Load();
         Log.Info($"Config: mode={_config.Monitors.Mode}, selected={_config.Monitors.Selected.Count}, hotkey={_config.Hotkey}.");
 
@@ -435,11 +439,25 @@ internal sealed class BackdropContext : ApplicationContext
         }
     }
 
+    /// <summary>Mood or motion changed (Settings, or Auto crossing day/dusk): pages and windows follow.</summary>
+    private void ApplyLook()
+    {
+        Theme.SetMood(_look.Mood);
+        foreach (var w in _windows.Values)
+        {
+            w.SetLook(_look.Message, Theme.PageBackground);
+        }
+
+        // Open WinForms windows take the mood when they open; Settings is the one that can stay open.
+        _settings?.Retheme();
+    }
+
     private void ApplyStateTo(WallpaperWindow window)
     {
         window.SetLayout(LayoutPayload(window.Monitor));
         window.SetPaused(_foreground.State.FullscreenMonitor == window.Monitor.Bounds);
         window.SetPowerSaver(BatterySaver);
+        window.SetLook(_look.Message, Theme.PageBackground);
         _input.Enabled = _foreground.State.DesktopForeground;
     }
 
@@ -714,6 +732,8 @@ internal sealed class BackdropContext : ApplicationContext
         _config.Monitors = result.Monitors;
         _config.Rules = result.Rules;
         _config.Breaks = result.Breaks;
+        _config.Appearance = result.Appearance;
+        _look.Reconfigure(result.Appearance);
         _breakNudge.Reconfigure(result.Breaks);
         Log.Info($"Usage rules: {result.Rules.Count}.");
         _enforcer.Evaluate(); // a new rule may apply to the app in front right now
@@ -777,6 +797,7 @@ internal sealed class BackdropContext : ApplicationContext
         _prompt?.Close();
         _enforcer.Dispose();
         _breakNudge.Dispose();
+        _look.Dispose();
         foreach (var id in _alarms.Keys.ToList())
         {
             CancelAlarms(id);

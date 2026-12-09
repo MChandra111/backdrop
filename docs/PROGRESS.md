@@ -3,23 +3,22 @@
 ## Current state
 _Overwritten every session. Keep it short._
 
-**Between Phase 7b and Phase 8: widget tidy-up with the owner, all merged and confirmed on screen.**
-- PR #7: Day bar widget removed (the owner works from an office; daily anchors added little).
-- PR #8: **Break nudge** (host, `BreakNudge.cs`, Settings → Breaks): after 90 min at the screen
-  without 5+ min away (locked / asleep / idle) one tray balloon, then every 30 min. Fullscreen time
-  counts, but a due nudge is held until fullscreen ends (own check + `SHQueryUserNotificationState`).
-  `UsageTracker` now exposes `Away` / `AwayChanged`.
-- PR #9: **Wrap-up** widget (`src/widgets/wrapup/`): 17:00 weekdays card "first thing tomorrow"
-  (+ one notification), shown the next working morning until ticked; hidden (`.bare`) otherwise.
-  Morning view not yet seen on screen (needs a real next morning).
-- Research notes behind these choices: owner's side-session notes (not in the repo). Rejected for now:
-  one-thing-now tile, parking lot, "where was I", focus guard (owner switches apps a lot).
-- Back burner: typed/voice command line (hotkey → one-line box → open apps, save reminders).
+**Phase 7c (cozy look) done and merged; confirmed on screen by the owner.**
+- Moods Sunroom / Dusk / Auto and motion Still / Gentle / Lively in Settings → Look
+  (`config.json` "appearance"; Auto times 07:00 / 19:00, JSON-only). `Look.cs` resolves Auto.
+- Scene (sun, clouds, hills, motes/fireflies) behind the grid; tokens per mood in `dashboard.css`;
+  Nunito bundled. All widgets and WinForms windows restyled (`Theme.cs` palettes, pill buttons).
+- Owner tweaks in the phase: Kanban "done" sparkles + wallpaper ripple (`ctx.ripple`), Pomodoro shows
+  a hopping tomato instead of digits, cube clock overhangs its widget and no longer snaps home
+  every second during a long hover (fixed `rafAt`).
+- Idle CPU at Still and Gentle: not recorded (measurement was stopped). Measure once in Task Manager
+  (`dotnet build-server shutdown` first) and note it here.
 
 Still open from before:
-- Pomodoro notification not yet verified by letting a phase run out (no Skip; log "Alarm 'timer-…' fired").
-- `usage.db` "database disk image is malformed" seen on 2026-12-08; cause unknown (rename the file to reset).
-- Known: HH:mm pickers in Settings stay light; first focusing click on the desktop isn't forwarded.
+- Pomodoro notification not yet verified by letting a phase run out (log "Alarm 'timer-…' fired").
+- `usage.db` "database disk image is malformed" seen again on 2026-12-08 (rename the file to reset).
+- Wrap-up morning view not yet seen on screen. HH:mm pickers in Settings stay light; the first
+  focusing click on the desktop isn't forwarded.
+- Branch history: the fonts commit (0893b0c) has a mangled dashboard.css header, fixed in the next commit.
 
-**Next step:** glance at the wrap-up morning card on the next workday, then `/next-phase` → Phase 8
-(website limits via a browser extension).
+**Next step:** `/next-phase` → Phase 8 (website limits via a browser extension).

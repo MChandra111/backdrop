@@ -1,26 +1,41 @@
-/* Focus = the signal orange, breaks = the cool secondary. */
-.root { display: flex; align-items: center; gap: 16px; --phase: var(--accent); }
+/* Focus = the accent (teal / lamp yellow), breaks = the second accent (butter / peach). */
+.root { display: flex; align-items: center; gap: 18px; --phase: var(--accent); }
 .root.break { --phase: var(--break); }
 
-/* Ring + disc on the left; digits inside. Sized from the widget height so it fits 2 rows. */
-.dial { position: relative; height: 100%; aspect-ratio: 1; max-height: 160px; flex: none; }
-.dial svg { width: 100%; height: 100%; display: block; }
-.track { fill: none; stroke: var(--rail); stroke-width: 6; }
-.ring { fill: none; stroke: var(--phase); stroke-width: 6; stroke-linecap: butt;
+/* Ring + disc on the left; a tomato inside. Sized from the widget height so it fits 2 rows. */
+.dial { position: relative; height: 100%; aspect-ratio: 1; max-height: 170px; flex: none; }
+.dial svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.track { fill: none; stroke: var(--rail); stroke-width: 10; }
+.ring { fill: none; stroke: var(--phase); stroke-width: 10; stroke-linecap: round;
+        filter: drop-shadow(0 0 5px color-mix(in srgb, var(--phase) 45%, transparent));
         transition: stroke-dashoffset 0.25s linear; }
-.disc { fill: color-mix(in srgb, var(--phase) 14%, transparent); transform-box: fill-box; transform-origin: center;
-        transition: transform 0.25s linear; }
-.root.idle .ring { stroke: color-mix(in srgb, var(--phase) 45%, transparent); }
+.disc { fill: var(--card-solid); transform-box: fill-box; transform-origin: center;
+        transform: scale(0.86); transition: transform 0.25s linear; }
+.root.idle .ring { stroke: color-mix(in srgb, var(--phase) 45%, transparent); filter: none; }
 
 .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.display { font: 500 24px var(--font-num); line-height: 1.1; color: var(--ink-1); }
-.caption { font: 500 13px var(--font-num); text-transform: lowercase; color: var(--ink-2); }
+/* No digits and no caption (owner: a visible countdown doesn't help): the ring shows how much
+   is left and a tomato sits in the middle. */
+.tomato { font: 44px/1 "Segoe UI Emoji", sans-serif; transform-origin: 50% 90%; }
 
-.side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+/* Running: the tomato hops from side to side (slower, a lazy sway on breaks). Transform only;
+   frozen at Still and under battery saver like every ambient animation. */
+.root.running .tomato { animation: hop 1.6s ease-in-out infinite; animation-play-state: var(--ambient-state); }
+.root.running.break .tomato { animation: sway 4s ease-in-out infinite; animation-play-state: var(--ambient-state); }
+@keyframes hop {
+  0%, 100% { transform: translateX(-7px) rotate(-8deg); }
+  25% { transform: translate(0, -9px) rotate(0deg); }
+  50% { transform: translateX(7px) rotate(8deg); }
+  75% { transform: translate(0, -9px) rotate(0deg); }
+}
+@keyframes sway { 50% { transform: rotate(6deg); } 0%, 100% { transform: rotate(-6deg); } }
+
+.side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .side .title { margin-bottom: 0; }
-.dots { display: flex; gap: 7px; }
-.dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--ink-3); box-sizing: border-box; }
-.dot.done { background: var(--accent); border-color: transparent; }
-.dot.current { border-color: var(--accent); }
-.today { font-size: 13px; color: var(--ink-2); }
-.row { display: flex; gap: 6px; flex-wrap: wrap; }
+.dots { display: flex; gap: 6px; }
+/* One tomato per focus round: grey until earned, the current one half-ripe. */
+.dot { font: 20px/1 "Segoe UI Emoji", sans-serif; opacity: 0.3; filter: grayscale(1); }
+.dot.done { opacity: 1; filter: none; }
+.dot.current { opacity: 0.7; filter: grayscale(0.4); }
+.today { font-size: 14px; color: var(--ink-2); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }

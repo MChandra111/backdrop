@@ -1,0 +1,58 @@
+namespace Backdrop.Host;
+
+/// <summary>Settings section "Look": mood (Sunroom / Dusk / Auto) and motion level (Look.cs).</summary>
+internal sealed partial class SettingsForm
+{
+    private AppearanceSettings _appearance = new();
+    private RadioButton _moodAuto = null!;
+    private RadioButton _moodSunroom = null!;
+    private RadioButton _moodDusk = null!;
+    private RadioButton _motionStill = null!;
+    private RadioButton _motionGentle = null!;
+    private RadioButton _motionLively = null!;
+
+    private Control BuildLookPanel(AppearanceSettings appearance)
+    {
+        _appearance = appearance;
+        _moodAuto = Choice($"Auto: Sunroom {appearance.DayStarts}–{appearance.DuskStarts}, Dusk otherwise", appearance.Mood == Mood.Auto);
+        _moodSunroom = Choice("Sunroom: cream and teal, a soft sun", appearance.Mood == Mood.Sunroom);
+        _moodDusk = Choice("Dusk: deep teal, lamp light, fireflies", appearance.Mood == Mood.Dusk);
+        _motionStill = Choice("Still: nothing moves (lightest)", appearance.Motion == Motion.Still);
+        _motionGentle = Choice("Gentle: drifting clouds, a few motes", appearance.Motion == Motion.Gentle);
+        _motionLively = Choice("Lively: more motes, cards bob slowly", appearance.Motion == Motion.Lively);
+
+        var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true };
+        // Radio buttons are exclusive per container, so each group gets its own panel.
+        layout.Controls.Add(Group("Mood", _moodAuto, _moodSunroom, _moodDusk));
+        layout.Controls.Add(Group("Motion", _motionStill, _motionGentle, _motionLively));
+        layout.Controls.Add(new Label
+        {
+            Text = "Motion always stops under battery saver and while a fullscreen app covers the monitor. " +
+                   $"Auto times can be changed in {ConfigStore.FilePath} (\"appearance\").",
+            AutoSize = true,
+            MaximumSize = new Size(540, 0),
+            Margin = new Padding(3, 12, 3, 3),
+            ForeColor = SystemColors.GrayText,
+        });
+        return layout;
+
+        static RadioButton Choice(string text, bool selected) =>
+            new() { Text = text, AutoSize = true, Checked = selected, Margin = new Padding(16, 3, 3, 3) };
+
+        static Control Group(string title, params RadioButton[] choices)
+        {
+            var group = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(3, 3, 3, 12) };
+            group.Controls.Add(new Label { Text = title, AutoSize = true, Font = Theme.Ui(10.5f, FontStyle.Bold), Margin = new Padding(3, 3, 3, 4) });
+            group.Controls.AddRange(choices);
+            return group;
+        }
+    }
+
+    private AppearanceSettings CollectAppearance() => new AppearanceSettings
+    {
+        Mood = _moodDusk.Checked ? Mood.Dusk : _moodSunroom.Checked ? Mood.Sunroom : Mood.Auto,
+        Motion = _motionStill.Checked ? Motion.Still : _motionLively.Checked ? Motion.Lively : Motion.Gentle,
+        DayStarts = _appearance.DayStarts,
+        DuskStarts = _appearance.DuskStarts,
+    }.Normalized();
+}

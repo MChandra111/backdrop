@@ -13,6 +13,6 @@
       "help": "How strongly the cubes react to the cursor: 0 = not at all, 1 = normal, up to 3." },
     { "key": "digitChange", "label": "Digit change", "type": "string", "default": "fly",
       "help": "fly = cubes fly to their new places, pop = old cubes shrink and new ones pop in, snap = instant." },
-    { "key": "glow", "label": "Moving cubes glow orange", "type": "boolean", "default": true }
+    { "key": "glow", "label": "Moving cubes glow warm", "type": "boolean", "default": true }
   ]
 }

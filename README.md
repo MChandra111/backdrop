@@ -8,13 +8,13 @@ you want to spend less time in. You can click it like a normal page, it stays ou
 gets out of the way — pausing itself when a fullscreen app or game covers it.
 
 > **Status:** proof of concept, built in phases (see [Roadmap](#roadmap)). Correctness,
-> architecture and low resource use come first; Phase 7 gave it its visual identity.
+> architecture and low resource use come first; Phase 7c gave it its cozy look.
 
 ---
 
 ## Screenshots
 
-_Coming soon: the dashboard on both monitors, edit-layout mode, Settings and the block screen._
+_Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and the block screen._
 
 ---
 
@@ -39,14 +39,16 @@ _Coming soon: the dashboard on both monitors, edit-layout mode, Settings and the
 - **Widgets:** clock · screen time, plus productivity widgets:
   - **Cube clock** — the time in a 5×7 dot matrix drawn with bold 2×2 blocks of small bevelled cubes, with half-size
     seconds and a short date in a column beside the minutes. The cursor pushes them
-    away, a fast sweep shakes and tumbles them (they glow orange while moving), springs pull
+    away, a fast sweep shakes and tumbles them (they glow warm while moving), springs pull
     them home, and on each change the cubes fly to their new places. Animation frames run only
-    while cubes move, so it idles at zero.
+    while cubes move, so it idles at zero. Scattered cubes may spill past the widget's edge.
   - **Kanban board** — To do / Doing / Done with a work-in-progress limit on Doing (default 2:
     a third card is refused with a shake and a hint). Drag cards or use the hover ◀ ▶ buttons;
-    edit, delete with Undo; Done clears at midnight and keeps a "done today" count.
+    edit, delete with Undo; Done clears at midnight and keeps a "done today" count. Crossing a card
+    off sends sparkles from it and a soft ripple across the wallpaper.
   - **Pomodoro** — focus 25 → break 5, a long break 15 after every 4 rounds (all adjustable),
-    each phase starting by itself; round dots and "N pomodoros today". Every phase change is a
+    each phase starting by itself. No ticking digits: the ring counts down around a tomato that
+    hops while a round runs; earned rounds show as tomatoes, plus "N pomodoros today". Every phase change is a
     tray notification — scheduled on the host as a chain, so it still fires under a fullscreen game.
   - **Wrap-up** — at 17:00 on weekdays (adjustable) a card asks for "first thing tomorrow", with
     one tray notification; the next working morning it shows that note until you tick it off.
@@ -62,10 +64,14 @@ _Coming soon: the dashboard on both monitors, edit-layout mode, Settings and the
   idle) one quiet tray notification, then one every 30 minutes. Time in a fullscreen game counts, but
   a nudge due then waits until you leave fullscreen, so a game is never interrupted. Settings → Breaks.
 - **Pause blocking** from the tray — unlocks only after a 30-second countdown, lasts an hour.
-- **"Instrument" look** — near-black dot grid, hairline panels with an orange corner mark, mono
-  numerals (bundled JetBrains Mono + IBM Plex Sans, no network), one orange signal colour. All
-  colours, fonts and sizes are CSS design tokens that every widget inherits; Settings, the pause
-  dialog, the prompt and the block screen use the same palette with a dark title bar.
+- **Cozy look, two moods** — *Sunroom* (cream sky, soft sun, drifting clouds, teal hills, warm paper
+  cards, teal and butter accents) and *Dusk* (deep teal, cream text, lamp-yellow accent, a setting sun
+  and fireflies); *Auto* switches by time of day. Rounded Nunito type (bundled, no network), 24px cards,
+  pill buttons. All colours, fonts and sizes are CSS design tokens that every widget inherits;
+  Settings, the pause dialog, the prompt and the block screen follow the mood (dark title bar at Dusk).
+- **Motion levels** — Still, Gentle (default) or Lively, in Settings → Look. Ambient motion is CSS
+  transform/opacity only (drawn by the GPU compositor), and all of it stops under battery saver and
+  while a fullscreen app covers the monitor.
 
 ### Planned
 - **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app.
@@ -98,11 +104,12 @@ flowchart LR
         Input["DesktopInput<br/>low-level mouse hook"]
         Cfg["Config + widget catalog<br/>config.json · manifests"]
         Settings["Settings window"]
+        Look["Look<br/>mood (Auto by time) · motion"]
         WW["WallpaperWindow<br/>(one per monitor)<br/>DirectComposition visual"]
     end
 
     subgraph Page["WebView2 page (per monitor)"]
-        Dash["dashboard.js<br/>grid · edit layout"]
+        Dash["dashboard.js<br/>scene · grid · edit layout"]
         Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · cube clock · kanban ·<br/>pomodoro · wrap-up · screen time"]
     end
 
@@ -111,11 +118,12 @@ flowchart LR
     Usage -- "usage totals" --> Ctx
     Cfg <--> Ctx
     Settings --> Ctx
+    Look -- "mood changes" --> Ctx
     Ctx --> WW
     WW -- "SetParent" --> Worker
     Icons -. "clicks land here" .-> Input
     Input -- "SendMouseInput" --> WW
-    WW -- "layout · power · monitor · usage · prompt-result" --> Dash
+    WW -- "layout · look · power · monitor · usage · prompt-result" --> Dash
     Dash -- "layout-save · alarm · usage-request · prompt" --> WW
     Dash --> Widgets
 ```
@@ -194,11 +202,12 @@ docs/                     roadmap, decisions log, progress notes
 | 5 | Usage monitor + per-app limits and enforcement | ✅ Done |
 | 6 | ADHD-friendly productivity widgets: focus list, visual timer, day bar, 7-day habit dots | ✅ Done |
 | 6b | Widget revisions: Kanban board (WIP limit), Pomodoro with host alarm chain; Focus + tracker removed | ✅ Done |
-| 7 | Visual design pass: "Instrument" look, design tokens, themed Settings/dialogs/block screen | ✅ Done |
+| 7 | Visual design pass: "Instrument" look (superseded by 7c), design tokens, themed Settings/dialogs/block screen | ✅ Done |
 | 7b | Cube clock: dot-matrix digits of cubes that react to the mouse (spring physics) | ✅ Done |
 | — | Day bar widget removed (owner works from an office; it didn't help) | ✅ Done |
 | — | Break nudge: tray reminder after long stretches, held during fullscreen games | ✅ Done |
 | — | Wrap-up card: "first thing tomorrow" at the end of the workday, shown again next morning | ✅ Done |
+| 7c | Cozy look: Sunroom/Dusk moods (+ Auto), motion levels, animated scene, Nunito, every widget and window restyled | ✅ Done |
 | 8 | Website limits via browser extension | Planned |
 | 9 | Reminders, calendar widget | Planned |
 

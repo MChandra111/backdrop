@@ -1,7 +1,8 @@
-/* No panel: the clock sits straight on the background. container-type lets the text scale with
-   the widget's size (cqh/cqw units). */
-.root { background: none; border: none; container-type: size; display: grid; place-content: center; text-align: center; }
-.root::before { display: none; }
-.time { font-family: var(--font-num); font-weight: 300; line-height: 1; color: var(--ink-1);
-        font-size: min(44cqh, 15cqw); letter-spacing: -0.04em; }
-.date { margin-top: 0.45em; font-family: var(--font-ui); color: var(--ink-2); font-size: min(11cqh, 4.6cqw); }
+/* No panel: the clock sits straight on the scene. container-type lets the text scale with the
+   widget's size (cqh/cqw units). */
+.root { background: none; border: none; box-shadow: none; animation: none; container-type: size; overflow: visible;
+        display: grid; place-content: center; text-align: center; }
+.root:not(.bare):hover { transform: none; }
+.time { font-family: var(--font-num); font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1;
+        color: var(--ink-1); font-size: min(44cqh, 15cqw); letter-spacing: -0.02em; }
+.date { margin-top: 0.4em; font-family: var(--font-ui); font-weight: 600; color: var(--ink-2); font-size: min(11cqh, 4.6cqw); }
