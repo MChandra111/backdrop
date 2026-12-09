@@ -24,14 +24,14 @@ internal sealed class BlockOverlay : Form
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         TopMost = true;
-        // Near-black like the dashboard; slight see-through so it reads as "over" the app.
-        BackColor = Color.FromArgb(10, 11, 12);
+        // The mood's paper colour; slight see-through so it reads as "over" the app.
+        BackColor = Theme.Bg;
         ForeColor = Theme.Ink;
         Opacity = 0.96;
         AutoScaleMode = AutoScaleMode.Dpi;
 
-        var label = new Label { AutoSize = true, Text = "backdrop · limit reached", Font = Theme.Num(12f), ForeColor = Theme.Accent, Margin = new Padding(0, 0, 0, 10) };
-        _title = new Label { AutoSize = true, Font = Theme.Num(30f), Margin = new Padding(0, 0, 0, 10) };
+        var label = new Label { AutoSize = true, Text = "Backdrop · limit reached", Font = Theme.Num(12f), ForeColor = Theme.Accent, Margin = new Padding(0, 0, 0, 10) };
+        _title = new Label { AutoSize = true, Font = Theme.Ui(30f, FontStyle.Bold), Margin = new Padding(0, 0, 0, 10) };
         _reason = new Label { AutoSize = true, Font = Theme.Ui(14f), ForeColor = Theme.Ink2, Margin = new Padding(0, 0, 0, 28) };
 
         var close = MakeButton("Close app");
@@ -82,6 +82,7 @@ internal sealed class BlockOverlay : Form
     public void ShowFor(AppInfo app, HWND target, string reason)
     {
         _target = target;
+        Theme.Retheme(this); // created once at startup; follow a mood change since then
         _title.Text = $"{app.DisplayName} is blocked";
         _reason.Text = reason;
         // Cover the monitor the app is on (physical pixels; we're PerMonitorV2).

@@ -1,47 +1,103 @@
+using System.Drawing.Drawing2D;
+using System.Runtime.CompilerServices;
 using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.Graphics.Dwm;
 
 namespace Backdrop.Host;
 
+/// <summary>One mood's colours for the WinForms windows (opaque: controls can't blend).</summary>
+internal sealed record Palette(
+    Color Bg, Color Surface, Color Hover, Color Edge, Color EdgeStrong,
+    Color Ink, Color Ink2, Color Ink3,
+    Color Accent, Color AccentInk, Color AccentHover, Color AccentDown, Color AccentDim, Color AccentSoft,
+    Color Page, bool Dark);
+
 /// <summary>
-/// The Phase 7 "Instrument" look for the WinForms windows (Settings, pause dialog, prompt, block
-/// overlay). Colours mirror the CSS design tokens in wwwroot/dashboard.css — keep the two in step.
+/// The Phase 7c cozy look for the WinForms windows (Settings, pause dialog, prompt, block overlay).
+/// Colours mirror the CSS tokens in wwwroot/dashboard.css for each mood — keep the two in step.
 /// WinForms has no CSS, so <see cref="Apply"/> walks a control tree once and colours each control
 /// by type; containers keep theming controls added later (Settings builds editors on the fly).
+/// A window takes the mood in effect when it is created; <see cref="Retheme"/> recolours one that
+/// stays open across a mood change.
 /// </summary>
 internal static class Theme
 {
-    // Mirrors of the CSS tokens (opaque versions: WinForms controls can't blend over a background).
-    public static readonly Color Bg = Color.FromArgb(18, 20, 22);          // --card-solid
-    public static readonly Color Surface = Color.FromArgb(28, 31, 34);     // inputs, list backgrounds
-    public static readonly Color Hover = Color.FromArgb(40, 44, 48);       // --fill-3 over Bg
-    public static readonly Color Edge = Color.FromArgb(62, 65, 68);        // --card-edge
-    public static readonly Color EdgeStrong = Color.FromArgb(92, 95, 98);  // --edge-strong
-    public static readonly Color Ink = Color.FromArgb(238, 240, 242);      // --ink-1
-    public static readonly Color Ink2 = Color.FromArgb(172, 175, 178);     // --ink-2
-    public static readonly Color Ink3 = Color.FromArgb(112, 115, 118);     // --ink-3
-    public static readonly Color Accent = Color.FromArgb(255, 106, 43);    // --accent
-    public static readonly Color AccentInk = Color.FromArgb(26, 8, 0);     // --accent-ink
-    public static readonly Color AccentDim = Color.FromArgb(92, 48, 30);   // accent at ~30% over Bg
+    public static readonly Palette Sunroom = new(
+        Bg: Color.FromArgb(251, 245, 230),          // warm paper (--card-solid)
+        Surface: Color.FromArgb(255, 252, 244),     // inputs, lists
+        Hover: Color.FromArgb(241, 232, 210),
+        Edge: Color.FromArgb(230, 218, 192),        // --card-edge over paper
+        EdgeStrong: Color.FromArgb(205, 191, 159),
+        Ink: Color.FromArgb(45, 58, 56),            // --ink-1
+        Ink2: Color.FromArgb(93, 107, 103),         // --ink-2
+        Ink3: Color.FromArgb(132, 142, 137),        // --ink-3 (a touch darker: small text on cream)
+        Accent: Color.FromArgb(47, 143, 134),       // teal --accent
+        AccentInk: Color.FromArgb(255, 250, 240),
+        AccentHover: Color.FromArgb(58, 160, 149),
+        AccentDown: Color.FromArgb(38, 118, 111),
+        AccentDim: Color.FromArgb(169, 207, 202),
+        AccentSoft: Color.FromArgb(220, 237, 233),  // --accent-soft over paper
+        Page: Color.FromArgb(248, 237, 210),        // sky behind the page before it paints
+        Dark: false);
 
-    /// <summary>Text font. Segoe UI: the dashboard's bundled woff2 fonts can't be used by GDI.</summary>
+    public static readonly Palette Dusk = new(
+        Bg: Color.FromArgb(23, 58, 59),             // deep teal
+        Surface: Color.FromArgb(31, 70, 69),
+        Hover: Color.FromArgb(40, 81, 80),
+        Edge: Color.FromArgb(47, 88, 86),
+        EdgeStrong: Color.FromArgb(75, 112, 108),
+        Ink: Color.FromArgb(248, 238, 214),         // cream
+        Ink2: Color.FromArgb(207, 216, 201),
+        Ink3: Color.FromArgb(143, 165, 156),
+        Accent: Color.FromArgb(243, 210, 122),      // lamp yellow
+        AccentInk: Color.FromArgb(31, 59, 56),
+        AccentHover: Color.FromArgb(247, 221, 152),
+        AccentDown: Color.FromArgb(221, 187, 98),
+        AccentDim: Color.FromArgb(92, 100, 80),
+        AccentSoft: Color.FromArgb(58, 79, 68),
+        Page: Color.FromArgb(29, 85, 81),
+        Dark: true);
+
+    public static Palette Current { get; private set; } = Sunroom;
+
+    /// <summary>Switch palettes (Look.cs resolved a new mood). Open windows: see <see cref="Retheme"/>.</summary>
+    public static void SetMood(Mood mood)
+    {
+        Current = mood == Mood.Dusk ? Dusk : Sunroom;
+    }
+
+    // The names the windows already use; they read the current palette.
+    public static Color Bg => Current.Bg;
+    public static Color Surface => Current.Surface;
+    public static Color Hover => Current.Hover;
+    public static Color Edge => Current.Edge;
+    public static Color EdgeStrong => Current.EdgeStrong;
+    public static Color Ink => Current.Ink;
+    public static Color Ink2 => Current.Ink2;
+    public static Color Ink3 => Current.Ink3;
+    public static Color Accent => Current.Accent;
+    public static Color AccentInk => Current.AccentInk;
+    public static Color AccentDim => Current.AccentDim;
+    public static Color PageBackground => Current.Page;
+
+    /// <summary>Text font. Segoe UI: GDI can't use the dashboard's bundled woff2 Nunito.</summary>
     public static Font Ui(float size, FontStyle style = FontStyle.Regular) => new("Segoe UI", size, style);
 
-    /// <summary>Numbers / labels font, standing in for JetBrains Mono (Consolas ships with Windows).</summary>
-    public static Font Num(float size, FontStyle style = FontStyle.Regular) => new("Consolas", size, style);
+    /// <summary>Numbers / small labels. Segoe UI Semibold: closer to rounded Nunito than a mono face.</summary>
+    public static Font Num(float size, FontStyle style = FontStyle.Regular) => new("Segoe UI Semibold", size, style);
 
-    /// <summary>Dark title bar + dark colours for a whole window.</summary>
+    /// <summary>Title bar (dark only at Dusk) + mood colours for a whole window.</summary>
     public static void ApplyWindow(Form form)
     {
         form.BackColor = Bg;
         form.ForeColor = Ink;
         if (form.IsHandleCreated)
         {
-            UseDarkTitleBar(form);
+            ApplyTitleBar(form);
         }
 
-        form.HandleCreated += (_, _) => UseDarkTitleBar(form);
+        form.HandleCreated += (_, _) => ApplyTitleBar(form);
         Apply(form);
     }
 
@@ -57,6 +113,58 @@ internal static class Theme
         foreach (Control child in control.Controls)
         {
             Apply(child);
+        }
+    }
+
+    /// <summary>
+    /// Recolour an open window after a mood change: every colour that was a slot of the previous
+    /// palette becomes the same slot of the current one (custom colours are left alone). There are
+    /// only two moods, so "previous" is always the other one; a window already in the current
+    /// mood is left as it is.
+    /// </summary>
+    public static void Retheme(Control form)
+    {
+        var map = new Dictionary<int, Color>();
+        var previous = Current == Dusk ? Sunroom : Dusk;
+        foreach (var (from, to) in Slots(previous).Zip(Slots(Current)))
+        {
+            map.TryAdd(from.ToArgb(), to);
+        }
+
+        Recolour(form, map);
+        if (form is Form { FormBorderStyle: not FormBorderStyle.None } && form.IsHandleCreated)
+        {
+            ApplyTitleBar((Form)form);
+        }
+
+        form.Invalidate(invalidateChildren: true);
+
+        static IEnumerable<Color> Slots(Palette p) =>
+            [p.Bg, p.Surface, p.Hover, p.Edge, p.EdgeStrong, p.Ink, p.Ink2, p.Ink3,
+             p.Accent, p.AccentInk, p.AccentHover, p.AccentDown, p.AccentDim, p.AccentSoft];
+
+        static void Recolour(Control c, Dictionary<int, Color> map)
+        {
+            if (map.TryGetValue(c.BackColor.ToArgb(), out var back)) c.BackColor = back;
+            if (map.TryGetValue(c.ForeColor.ToArgb(), out var fore)) c.ForeColor = fore;
+            if (c is Button b) StyleButton(b);
+            if (c is ListView lv)
+            {
+                foreach (ListViewItem item in lv.Items)
+                {
+                    if (map.TryGetValue(item.ForeColor.ToArgb(), out var itemFore)) item.ForeColor = itemFore;
+                }
+            }
+
+            if (c is TextBoxBase or ListBox or ListView or ComboBox or NumericUpDown && c.IsHandleCreated)
+            {
+                SetScrollbarTheme(c);
+            }
+
+            foreach (Control child in c.Controls)
+            {
+                Recolour(child, map);
+            }
         }
     }
 
@@ -93,7 +201,7 @@ internal static class Theme
                 if (c is ListBox l) l.BorderStyle = BorderStyle.FixedSingle;
                 if (c is NumericUpDown n) n.BorderStyle = BorderStyle.FixedSingle;
                 if (c is ComboBox cb) cb.FlatStyle = FlatStyle.Flat;
-                DarkScrollbars(c);
+                ThemeScrollbars(c);
                 break;
             case ListView lv:
                 StyleListView(lv);
@@ -104,32 +212,95 @@ internal static class Theme
         }
     }
 
-    private static void StyleButton(Button b)
+    // ------------------------------------------------------------------ pill buttons
+
+    /// <summary>Mouse state per button, for the owner-drawn pill (Button exposes no hover flag).</summary>
+    private sealed class PillState
     {
-        bool primary = b.Tag == PrimaryTag;
-        b.FlatStyle = FlatStyle.Flat;
-        b.UseVisualStyleBackColor = false;
-        b.BackColor = primary ? Accent : Surface;
-        b.ForeColor = primary ? AccentInk : Ink;
-        b.FlatAppearance.BorderColor = primary ? Accent : EdgeStrong;
-        b.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(255, 130, 75) : Hover;
-        b.FlatAppearance.MouseDownBackColor = primary ? Color.FromArgb(230, 90, 30) : AccentDim;
-        b.Padding = new Padding(8, 2, 8, 2);
-        b.Cursor = Cursors.Hand;
-        // Flat buttons grey out their text when disabled but keep the fill; dim the fill too so a
-        // locked primary button (pause countdown) reads as "not yet".
-        b.EnabledChanged -= OnButtonEnabledChanged;
-        b.EnabledChanged += OnButtonEnabledChanged;
-        OnButtonEnabledChanged(b, EventArgs.Empty);
+        public bool Hover;
+        public bool Down;
     }
 
-    private static void OnButtonEnabledChanged(object? sender, EventArgs e)
+    private static readonly ConditionalWeakTable<Button, PillState> s_pills = new();
+
+    private static void StyleButton(Button b)
     {
-        if (sender is Button b && b.Tag == PrimaryTag)
+        b.FlatStyle = FlatStyle.Flat;
+        b.UseVisualStyleBackColor = false;
+        b.FlatAppearance.BorderSize = 0;
+        b.Padding = new Padding(10, 2, 10, 2);
+        b.Cursor = Cursors.Hand;
+        if (s_pills.TryGetValue(b, out _))
         {
-            b.BackColor = b.Enabled ? Accent : AccentDim;
-            b.FlatAppearance.BorderColor = b.BackColor;
+            b.Invalidate();
+            return;
         }
+
+        // WinForms can't round a button, so the whole face is painted over the flat one: parent
+        // colour in the corners, a rounded fill, the text. Hover/pressed are tracked here.
+        var state = new PillState();
+        s_pills.Add(b, state);
+        b.MouseEnter += (_, _) => { state.Hover = true; b.Invalidate(); };
+        b.MouseLeave += (_, _) => { state.Hover = false; state.Down = false; b.Invalidate(); };
+        b.MouseDown += (_, e) => { if (e.Button == MouseButtons.Left) { state.Down = true; b.Invalidate(); } };
+        b.MouseUp += (_, _) => { state.Down = false; b.Invalidate(); };
+        b.EnabledChanged += (_, _) => b.Invalidate();
+        b.Paint += (_, e) => PaintPill(b, state, e.Graphics);
+    }
+
+    private static void PaintPill(Button b, PillState state, Graphics g)
+    {
+        var p = Current;
+        bool primary = b.Tag == PrimaryTag;
+        Color fill, text, border;
+        if (primary)
+        {
+            // A locked primary (pause countdown) is a dim fill: "not yet".
+            fill = !b.Enabled ? p.AccentDim : state.Down ? p.AccentDown : state.Hover ? p.AccentHover : p.Accent;
+            text = p.AccentInk;
+            border = fill;
+        }
+        else
+        {
+            fill = state.Down ? p.AccentSoft : state.Hover ? p.Hover : p.Surface;
+            text = b.Enabled ? p.Ink : p.Ink3;
+            border = p.EdgeStrong;
+        }
+
+        g.Clear(b.Parent?.BackColor ?? p.Bg);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float scale = b.DeviceDpi / 96f; // per-monitor DPI: line width follows the monitor's scale
+        var r = new RectangleF(0.5f * scale, 0.5f * scale, b.Width - 1.5f * scale, b.Height - 1.5f * scale);
+        using (var path = RoundedRect(r, r.Height / 2))
+        using (var brush = new SolidBrush(fill))
+        using (var pen = new Pen(border, scale))
+        {
+            g.FillPath(brush, path);
+            g.DrawPath(pen, path);
+            if (b.Focused) // keyboard focus ring (ShowFocusCues is protected; a subtle dotted ring either way)
+            {
+                using var ring = new Pen(p.Accent, 1.5f * scale) { DashStyle = DashStyle.Dot };
+                var inner = RectangleF.Inflate(r, -2.5f * scale, -2.5f * scale);
+                using var innerPath = RoundedRect(inner, inner.Height / 2);
+                g.DrawPath(ring, innerPath);
+            }
+        }
+
+        TextRenderer.DrawText(g, b.Text, b.Font, b.ClientRectangle, text,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.HidePrefix);
+    }
+
+    /// <summary>Rounded rectangle path; radius is clamped to half the shorter side (a pill).</summary>
+    public static GraphicsPath RoundedRect(RectangleF r, float radius)
+    {
+        float d = Math.Max(1f, Math.Min(radius, Math.Min(r.Width, r.Height) / 2) * 2);
+        var path = new GraphicsPath();
+        path.AddArc(r.X, r.Y, d, d, 180, 90);
+        path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+        path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+        path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+        path.CloseFigure();
+        return path;
     }
 
     private static void StyleListView(ListView lv)
@@ -137,7 +308,7 @@ internal static class Theme
         lv.BackColor = Surface;
         lv.ForeColor = Ink;
         lv.BorderStyle = BorderStyle.FixedSingle;
-        DarkScrollbars(lv);
+        ThemeScrollbars(lv);
         // The column header ignores BackColor; owner-draw only the header, rows draw as usual.
         lv.OwnerDraw = true;
         lv.DrawItem += (_, e) => e.DrawDefault = true;
@@ -159,26 +330,30 @@ internal static class Theme
     public static readonly object NavTag = new();
 
     /// <summary>
-    /// Ask DWM for the dark title bar. Attribute 20 (DWMWA_USE_IMMERSIVE_DARK_MODE) is honoured on
-    /// Windows 10 20H1+ and Windows 11; older builds ignore it and keep the light bar.
+    /// DWMWA_USE_IMMERSIVE_DARK_MODE (attribute 20): TRUE = dark title bar. Honoured on Windows 10
+    /// 20H1+ and 11; older builds ignore it. Set explicitly both ways so a re-themed window flips.
     /// </summary>
-    private static unsafe void UseDarkTitleBar(Form form)
+    private static unsafe void ApplyTitleBar(Form form)
     {
-        BOOL on = true;
-        PInvoke.DwmSetWindowAttribute((HWND)form.Handle, (DWMWINDOWATTRIBUTE)20, &on, (uint)sizeof(BOOL));
+        BOOL dark = Current.Dark;
+        PInvoke.DwmSetWindowAttribute((HWND)form.Handle, (DWMWINDOWATTRIBUTE)20, &dark, (uint)sizeof(BOOL));
     }
 
     /// <summary>
-    /// Explorer's dark visual style gives list/edit controls dark scrollbars (undocumented theme
-    /// name, used by Explorer itself since Win10 1809; unknown names fall back to the normal theme).
+    /// At Dusk, Explorer's dark visual style gives list/edit controls dark scrollbars (undocumented
+    /// theme name used by Explorer itself since Win10 1809; unknown names fall back to the normal
+    /// theme). In Sunroom the regular "Explorer" style.
     /// </summary>
-    private static void DarkScrollbars(Control c)
+    private static void ThemeScrollbars(Control c)
     {
         if (c.IsHandleCreated)
         {
-            PInvoke.SetWindowTheme((HWND)c.Handle, "DarkMode_Explorer", null);
+            SetScrollbarTheme(c);
         }
 
-        c.HandleCreated += (_, _) => PInvoke.SetWindowTheme((HWND)c.Handle, "DarkMode_Explorer", null);
+        c.HandleCreated += (_, _) => SetScrollbarTheme(c);
     }
+
+    private static void SetScrollbarTheme(Control c) =>
+        PInvoke.SetWindowTheme((HWND)c.Handle, Current.Dark ? "DarkMode_Explorer" : "Explorer", null);
 }

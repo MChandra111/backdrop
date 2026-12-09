@@ -42,6 +42,51 @@ internal sealed class BreakSettings
     };
 }
 
+/// <summary>Colour mood of the wallpaper and the app's windows (Phase 7c).</summary>
+internal enum Mood
+{
+    Auto,
+    Sunroom,
+    Dusk,
+}
+
+/// <summary>How much the wallpaper moves. Still = nothing animates (cheapest).</summary>
+internal enum Motion
+{
+    Still,
+    Gentle,
+    Lively,
+}
+
+/// <summary>Look settings (Settings → Look). Day/dusk times are JSON-only for now.</summary>
+internal sealed class AppearanceSettings
+{
+    public Mood Mood { get; set; } = Mood.Auto;
+
+    public Motion Motion { get; set; } = Motion.Gentle;
+
+    /// <summary>Auto mood: Sunroom from this time of day ("HH:mm")…</summary>
+    public string DayStarts { get; set; } = "07:00";
+
+    /// <summary>…until this one, then Dusk.</summary>
+    public string DuskStarts { get; set; } = "19:00";
+
+    public AppearanceSettings Normalized() => new()
+    {
+        Mood = Enum.IsDefined(Mood) ? Mood : Mood.Auto,
+        Motion = Enum.IsDefined(Motion) ? Motion : Motion.Gentle,
+        DayStarts = ParseTime(DayStarts, new TimeSpan(7, 0, 0)).ToString(@"hh\:mm"),
+        DuskStarts = ParseTime(DuskStarts, new TimeSpan(19, 0, 0)).ToString(@"hh\:mm"),
+    };
+
+    public TimeSpan DayStartTime => ParseTime(DayStarts, new TimeSpan(7, 0, 0));
+
+    public TimeSpan DuskStartTime => ParseTime(DuskStarts, new TimeSpan(19, 0, 0));
+
+    private static TimeSpan ParseTime(string? text, TimeSpan fallback) =>
+        TimeSpan.TryParseExact(text, @"h\:mm", null, out var t) && t >= TimeSpan.Zero && t < TimeSpan.FromDays(1) ? t : fallback;
+}
+
 internal sealed class AppConfig
 {
     public int Version { get; set; } = 1;
@@ -60,6 +105,9 @@ internal sealed class AppConfig
 
     /// <summary>"Take a break" nudges after long stretches at the screen.</summary>
     public BreakSettings Breaks { get; set; } = new();
+
+    /// <summary>Mood and motion level of the wallpaper and windows.</summary>
+    public AppearanceSettings Appearance { get; set; } = new();
 
     /// <summary>Saved layout for a monitor, or null.</summary>
     public MonitorLayout? FindLayout(string monitorId) =>
@@ -112,6 +160,7 @@ internal static class ConfigStore
             config.Layouts = new Dictionary<string, MonitorLayout>(config.Layouts ?? [], StringComparer.OrdinalIgnoreCase);
             config.Rules ??= [];
             config.Breaks = (config.Breaks ?? new BreakSettings()).Normalized();
+            config.Appearance = (config.Appearance ?? new AppearanceSettings()).Normalized();
             return config;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
