@@ -87,6 +87,17 @@ Clock digits built from small cubes that move and shake when the mouse passes ov
 - [x] Break nudge: 90 min at the screen → tray notification, then every 30; 5 min away resets; held during fullscreen
 - [x] Wrap-up widget: 17:00 weekdays card "first thing tomorrow" (+ one notification), shown next morning until ticked
 
+## Phase 7c — Cozy look (supersedes "Instrument")
+The dark Instrument look felt numbing; the owner picked a warm, gently animated mockup.
+- [ ] Bundled Nunito (OFL) replaces JetBrains Mono / IBM Plex Sans
+- [ ] Two moods: Sunroom (cream, teal, butter) and Dusk (deep teal, cream, lamp yellow); Auto by time of day
+- [ ] Motion levels Still / Gentle / Lively; CSS transform/opacity only; frozen under battery saver and while paused
+- [ ] Scene behind the grid: sun, drifting clouds, hills, motes (fireflies at Dusk)
+- [ ] Design tokens re-pointed per mood; rounded 24px cards, pill buttons, soft shadows
+- [ ] Every widget restyled (cube clock, clock, Pomodoro, Kanban, Screen time, Wrap-up)
+- [ ] WinForms windows follow the mood (Settings incl. new Look section, pause dialog, prompt, block overlay)
+- [ ] Owner confirms on screen; idle CPU < 1% at Still, Gentle measured
+
 ## Phase 8 — Websites
 - [ ] MV3 extension (Chrome/Edge) reports active-tab domain over localhost WebSocket + shared secret
 - [ ] Domain rules reuse the Phase 5 engine
