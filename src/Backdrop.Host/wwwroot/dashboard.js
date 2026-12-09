@@ -17,6 +17,8 @@ const state = {
   powerSaver: false,
   mood: "sunroom",   // "sunroom" | "dusk" (Auto is resolved by the host)
   motion: "gentle",  // "still" | "gentle" | "lively"
+  sounds: true,      // Settings → Look → Sounds
+  volume: 0.6,       // 0…1
   editing: false,
   /** @type {Map<string, {spec: any, el: HTMLElement, instance: any, settingsJson: string, powerListeners: Set<Function>, usageListeners: Set<Function>, lookListeners: Set<Function>}>} */
   widgets: new Map(),
@@ -79,25 +81,73 @@ function requestFolders() {
 /** True when one-shot decorative effects may play (not at Still, not under battery saver). */
 const effectsOn = () => state.motion !== "still" && !state.powerSaver;
 
+// Ripple variants (Phase 10: the original 3 full-screen rings felt in-your-face).
+// reach = fraction of the screen diagonal the ring grows to; peak = its starting opacity.
+const RIPPLES = {
+  soft:    { rings: 2, gap: 0.35, reach: 0.45, peak: 0.5,  secs: 1.8, cls: "ripple" },
+  whisper: { rings: 1, gap: 0,    reach: 0.30, peak: 0.35, secs: 1.5, cls: "ripple thin" },
+};
+const RIPPLE_STYLE = RIPPLES.soft;
+
 /**
- * A soft water ripple across the whole wallpaper from page point (x, y): three rings that grow
- * and fade. Small elements scaled up (transform/opacity only, on the compositor); each removes
- * itself when its animation ends, so nothing is left running.
+ * A soft water ripple from page point (x, y): rings that grow and fade. Small elements scaled
+ * up (transform/opacity only, on the compositor); each removes itself when its animation ends,
+ * so nothing is left running.
  */
 function ripple(x, y) {
   if (!effectsOn() || !Number.isFinite(x) || !Number.isFinite(y)) return;
   const fx = document.getElementById("fx");
   const SIZE = 240; // CSS px before scaling
-  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
-  for (let i = 0; i < 3; i++) {
+  const v = RIPPLE_STYLE;
+  const reach = v.reach * Math.hypot(innerWidth, innerHeight);
+  for (let i = 0; i < v.rings; i++) {
     const ring = document.createElement("div");
-    ring.className = "ripple";
+    ring.className = v.cls;
     ring.style.left = `${x - SIZE / 2}px`;
     ring.style.top = `${y - SIZE / 2}px`;
     ring.style.setProperty("--to", ((2 * reach) / SIZE).toFixed(2));
-    ring.style.animationDelay = `${i * 0.28}s`;
+    ring.style.setProperty("--peak", String(v.peak));
+    ring.style.animationDuration = `${v.secs}s`;
+    ring.style.animationDelay = `${i * v.gap}s`;
     ring.addEventListener("animationend", () => ring.remove(), { once: true });
     fx.append(ring);
+  }
+}
+
+/**
+ * A short, soft two-note bell synthesised with Web Audio (no audio file, no network). Each note is
+ * a sine plus two quiet inharmonic partials (bell-like ratios) with a fast attack and a long
+ * exponential decay. The AudioContext is created on first use and suspended again ~2 s after the
+ * last note, so no audio thread keeps running while the wallpaper is idle.
+ */
+let audio = null, audioSleep = 0;
+function chime() {
+  if (!state.sounds || state.volume <= 0 || document.hidden) return;
+  try {
+    audio ??= new AudioContext();
+    audio.resume();
+    const t0 = audio.currentTime + 0.02;
+    const out = audio.createGain();
+    out.gain.value = 0.22 * state.volume;
+    out.connect(audio.destination);
+    const DECAY = 1.4;
+    [[783.99, 0], [1174.66, 0.12]].forEach(([freq, at]) => { // G5 then D6
+      [[1, 1], [2.76, 0.18], [5.4, 0.06]].forEach(([ratio, level]) => {
+        const osc = audio.createOscillator(), g = audio.createGain();
+        osc.frequency.value = freq * ratio;
+        const t = t0 + at, decay = DECAY / Math.sqrt(ratio); // higher partials die out sooner
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(level, t + 0.005);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
+        osc.connect(g).connect(out);
+        osc.start(t);
+        osc.stop(t + decay + 0.05);
+      });
+    });
+    clearTimeout(audioSleep);
+    audioSleep = setTimeout(() => audio?.suspend(), (0.12 + DECAY + 0.6) * 1000);
+  } catch (err) {
+    console.error("chime failed", err);
   }
 }
 
@@ -195,6 +245,9 @@ function makeContext(spec, entry) {
     /** A soft ripple across the wallpaper from page point (x, y) — e.g. a card's centre from
      *  getBoundingClientRect(). Skipped at Still and under battery saver. */
     ripple(x, y) { ripple(x, y); },
+    /** A short soft chime (Web Audio). Skipped when Settings → Look → Sounds is off and while the
+     *  page is hidden; plays at every motion level. */
+    chime() { chime(); },
     /** Ask the user for one line of text in a small host dialog → Promise<string | null>
      *  (null = cancelled or empty; at most 200 chars). The wallpaper gets no keyboard input. */
     prompt(title, placeholder = "") { return hostPrompt(title, placeholder); },
@@ -370,6 +423,8 @@ webview?.addEventListener("message", (e) => {
     case "look": {
       const mood = msg.mood === "dusk" ? "dusk" : "sunroom";
       const motion = ["still", "gentle", "lively"].includes(msg.motion) ? msg.motion : "gentle";
+      state.sounds = msg.sounds !== false;
+      state.volume = Number.isFinite(msg.volume) ? Math.min(1, Math.max(0, msg.volume / 100)) : 0.6;
       if (mood === state.mood && motion === state.motion && document.body.dataset.mood) break;
       state.mood = mood;
       state.motion = motion;

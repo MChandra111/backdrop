@@ -38,11 +38,15 @@ internal sealed class Look : IDisposable
         type = "look",
         mood = Mood == Mood.Dusk ? "dusk" : "sunroom",
         motion = Motion.ToString().ToLowerInvariant(),
+        sounds = _settings.Sounds,
+        volume = _settings.Volume,
     };
 
     public void Reconfigure(AppearanceSettings settings)
     {
-        bool motionChanged = settings.Motion != _settings.Motion;
+        // Sounds ride on the "look" message too, so a change there must re-send it like motion.
+        bool motionChanged = settings.Motion != _settings.Motion
+            || settings.Sounds != _settings.Sounds || settings.Volume != _settings.Volume;
         _settings = settings;
         if (!Resolve("settings") && motionChanged)
         {

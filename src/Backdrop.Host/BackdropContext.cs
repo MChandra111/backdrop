@@ -168,7 +168,10 @@ internal sealed class BackdropContext : ApplicationContext
             // is ever installed under Program Files (not writable without admin).
             string userData = Path.Combine(
                 System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "Backdrop", "WebView2");
-            _environment = CoreWebView2Environment.CreateAsync(browserExecutableFolder: null, userDataFolder: userData);
+            // Autoplay flag: the Kanban chime (Web Audio) must not depend on Chromium deciding that a
+            // click forwarded via SendMouseInput counts as a user gesture. Only our own local pages load.
+            var options = new CoreWebView2EnvironmentOptions { AdditionalBrowserArguments = "--autoplay-policy=no-user-gesture-required" };
+            _environment = CoreWebView2Environment.CreateAsync(browserExecutableFolder: null, userDataFolder: userData, options);
         }
 
         return _environment;

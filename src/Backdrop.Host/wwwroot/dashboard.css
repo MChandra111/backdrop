@@ -212,11 +212,16 @@ body[data-motion="still"] .mote, body:not([data-motion="lively"]) .mote:nth-of-t
   background: radial-gradient(circle, transparent 58%, color-mix(in srgb, var(--accent-2) 55%, transparent) 66%,
               color-mix(in srgb, var(--mote) 45%, transparent) 70%, transparent 76%);
   opacity: 0;
-  animation: ripple 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) both;
+  animation: ripple 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) both; /* duration set per variant in JS */
   will-change: transform, opacity;
 }
+/* Narrower band for the "whisper" variant. */
+.ripple.thin {
+  background: radial-gradient(circle, transparent 63%, color-mix(in srgb, var(--accent-2) 50%, transparent) 67%,
+              color-mix(in srgb, var(--mote) 40%, transparent) 69%, transparent 72%);
+}
 @keyframes ripple {
-  0% { transform: scale(0.05); opacity: 0.9; }
+  0% { transform: scale(0.05); opacity: var(--peak, 0.5); }
   100% { transform: scale(var(--to)); opacity: 0; }
 }
 
