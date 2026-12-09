@@ -52,6 +52,8 @@ internal sealed class BackdropContext : ApplicationContext
     // is suspended (fullscreen app) — page timers would not.
     private const int MaxAlarmsPerWidget = 32;
     private readonly Dictionary<string, List<System.Windows.Forms.Timer>> _alarms = new(StringComparer.Ordinal);
+    // Folder availability pushes per monitor id: only the newest one's answer is posted.
+    private readonly Dictionary<string, int> _folderPushes = new(StringComparer.OrdinalIgnoreCase);
 
     // Grid geometry in CSS pixels (scaled by the monitor's DPI in the page).
     private const int GridCell = 96;
@@ -333,8 +335,10 @@ internal sealed class BackdropContext : ApplicationContext
         if (desktop)
         {
             // The desktop just came to the front: the only moment the Screen time widget is
-            // visible, so refresh it now instead of on a timer.
+            // visible, so refresh it now instead of on a timer. Same for folder tiles: a drive
+            // plugged in or out meanwhile shows up the moment the user can see the wallpaper.
             PushUsage();
+            PushAllFolders();
         }
     }
 
@@ -489,6 +493,7 @@ internal sealed class BackdropContext : ApplicationContext
                 name = m.Name,
                 entry = m.EntryUrl,
                 style = m.StyleUrl,
+                placement = m.Placement,
                 x = p.X,
                 y = p.Y,
                 w = p.W,
@@ -526,6 +531,12 @@ internal sealed class BackdropContext : ApplicationContext
                 case "prompt":
                     ShowPrompt(msg.Source, msg.Root);
                     break;
+                case "folders-request":
+                    PushFolders(msg.Source);
+                    break;
+                case "folder-open":
+                    OpenFolder(msg.Source, msg.Root);
+                    break;
                 default:
                     Log.Info($"Unknown page message '{msg.Type}' from {msg.Source.Monitor.DeviceName}.");
                     break;
@@ -536,6 +547,60 @@ internal sealed class BackdropContext : ApplicationContext
             // JsonElement getters throw these on a wrong shape: a buggy widget mustn't crash the host.
             Log.Error($"Malformed '{msg.Type}' message from the page", ex);
         }
+    }
+
+    private void PushAllFolders()
+    {
+        foreach (var w in _windows.Values)
+        {
+            PushFolders(w);
+        }
+    }
+
+    /// <summary>{type:"folders"} to one page: every folder slot with availability. Skipped when that
+    /// monitor shows no folder tile. Checks run off the UI thread; if a newer push for the same
+    /// monitor starts meanwhile, the older (possibly stale) answer is dropped.</summary>
+    private async void PushFolders(WallpaperWindow window)
+    {
+        var layout = _config.FindLayout(window.Monitor.Id);
+        if (layout is null || !layout.Widgets.Any(p => FolderSlot.SlotOfWidget(p.WidgetId) is not null))
+        {
+            return;
+        }
+
+        string monitorId = window.Monitor.Id;
+        int generation = _folderPushes[monitorId] = _folderPushes.GetValueOrDefault(monitorId) + 1;
+        var snapshot = _config.Folders.ToList(); // Settings may replace the list while we wait
+        object payload = await FolderShortcuts.PayloadAsync(snapshot); // resumes on the UI thread
+        if (_folderPushes.GetValueOrDefault(monitorId) == generation
+            && _windows.TryGetValue(monitorId, out var current) && current == window && !window.IsDisposed)
+        {
+            window.PostToPage(payload);
+        }
+    }
+
+    /// <summary>{type:"folder-open", slot: 1…5} — the page names a slot, never a path.</summary>
+    private async void OpenFolder(WallpaperWindow window, JsonElement root)
+    {
+        int slot = root.TryGetProperty("slot", out var s) && s.ValueKind == JsonValueKind.Number && s.TryGetInt32(out int n) ? n : 0;
+        if (slot is < 1 or > FolderSlot.Count || !_config.Folders[slot - 1].IsSet)
+        {
+            Log.Info($"folder-open: slot {slot} invalid or unassigned (from {window.Monitor.DeviceName}).");
+            return;
+        }
+
+        string path = _config.Folders[slot - 1].Path;
+        if (await FolderShortcuts.IsAvailableAsync(path))
+        {
+            bool ok = FolderShortcuts.Open(path);
+            Log.Info($"folder-open slot {slot}: {(ok ? "opened" : "failed")}.");
+        }
+        else
+        {
+            Log.Info($"folder-open slot {slot}: not reachable.");
+        }
+
+        PushFolders(window); // the tile's greyed state follows what we just found
     }
 
     /// <summary>{type:"layout-save", items:[{instanceId,x,y,w,h}]} — the user moved/resized widgets.</summary>
@@ -722,6 +787,7 @@ internal sealed class BackdropContext : ApplicationContext
             ConfigStore.Save(_config);
             Reconcile(force: true, reason: "settings saved");
             PushAllLayouts();
+            PushAllFolders(); // the list may have changed without the widget remounting
         };
         _settings.TestNotificationRequested += (_, _) =>
             _notifier.Show("Test notification: this is how Backdrop reminds you.", NotifyKind.Reminder, tag: "test");
@@ -764,6 +830,8 @@ internal sealed class BackdropContext : ApplicationContext
                 }
             }
         }
+
+        _config.Folders = FolderSlot.Normalize(result.Folders);
     }
 
     private void DisposeAllWindows()

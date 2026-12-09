@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <path d="M3 11a4 4 0 0 1 4-4h11l4 4h19a4 4 0 0 1 4 4v23a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" fill="#e07a5f"/>
+  <path d="M3 17h42v21a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" fill="#fff" fill-opacity=".14"/>
+  <!-- music note (two beamed eighths) -->
+  <g fill="#fff">
+    <ellipse cx="19" cy="34" rx="3.6" ry="2.8"/>
+    <ellipse cx="30" cy="32" rx="3.6" ry="2.8"/>
+    <rect x="20.6" y="21" width="2.2" height="13"/>
+    <rect x="31.6" y="19" width="2.2" height="13"/>
+    <path d="M20.6 21l13.2-3v4l-13.2 3z"/>
+  </g>
+</svg>

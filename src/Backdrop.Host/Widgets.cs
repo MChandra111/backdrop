@@ -33,6 +33,11 @@ internal sealed class WidgetManifest
     public WidgetSize DefaultSize { get; set; } = new();
     /// <summary>Shown on new monitors without a saved layout.</summary>
     public bool DefaultEnabled { get; set; }
+    /// <summary>Where the page auto-places it: null = right of the first third (clear of desktop
+    /// icons), "topLeft" = from the top-left corner.</summary>
+    public string? Placement { get; set; }
+    /// <summary>Kept in the build but not offered anywhere (e.g. folder tiles saved for later).</summary>
+    public bool Hidden { get; set; }
     public List<WidgetSettingSpec> Settings { get; set; } = [];
 
     /// <summary>URL path of the entry module under the page's origin.</summary>
@@ -56,6 +61,52 @@ internal sealed class WidgetPlacement
 internal sealed class MonitorLayout
 {
     public List<WidgetPlacement> Widgets { get; set; } = [];
+}
+
+/// <summary>
+/// One of the fixed folder tiles (widgets folder-1 … folder-5, each with its own icon). Slot N of
+/// config "folders" belongs to widget folder-N. The page only ever sees the slot number and name;
+/// the path stays in the host. Path "" = not assigned yet (the tile shows faint).
+/// </summary>
+internal sealed class FolderSlot
+{
+    public const int Count = 5;
+    public const int MaxNameLength = 40;
+    public const string WidgetPrefix = "folder-";
+
+    public string Name { get; set; } = "";
+    public string Path { get; set; } = "";
+
+    public bool IsSet => Path.Length > 0;
+
+    /// <summary>Each slot's name when none is typed; they go with the hardcoded icons
+    /// (folder-1 camera, folder-2 music note, folder-3 code).</summary>
+    public static readonly string[] DefaultNames = ["Photos", "Music", "Work", "Folder 4", "Folder 5"];
+
+    /// <summary>Trimmed, capped name; falls back to the slot's default name (index 0-based).</summary>
+    public static string CleanName(string? name, int index)
+    {
+        string n = (name ?? "").Trim();
+        if (n.Length == 0)
+        {
+            n = DefaultNames[index];
+        }
+
+        return n.Length > MaxNameLength ? n[..MaxNameLength] : n;
+    }
+
+    /// <summary>Always exactly <see cref="Count"/> slots (hand-edited JSON can hold anything).</summary>
+    public static List<FolderSlot> Normalize(List<FolderSlot>? list) =>
+        Enumerable.Range(0, Count).Select(i =>
+        {
+            var s = list is not null && i < list.Count ? list[i] : null;
+            return new FolderSlot { Path = (s?.Path ?? "").Trim(), Name = CleanName(s?.Name, i) };
+        }).ToList();
+
+    /// <summary>"folder-3" → 3; anything else → null.</summary>
+    public static int? SlotOfWidget(string widgetId) =>
+        widgetId.StartsWith(WidgetPrefix, StringComparison.Ordinal)
+        && int.TryParse(widgetId.AsSpan(WidgetPrefix.Length), out int n) && n is >= 1 and <= Count ? n : null;
 }
 
 /// <summary>
@@ -111,7 +162,12 @@ internal sealed class WidgetCatalog
                     continue;
                 }
 
-                found[m!.Id] = m;
+                if (m!.Hidden)
+                {
+                    continue; // as if absent: Settings won't list it and saved placements are dropped
+                }
+
+                found[m.Id] = m;
             }
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
             {

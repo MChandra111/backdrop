@@ -109,6 +109,10 @@ internal sealed class AppConfig
     /// <summary>Mood and motion level of the wallpaper and windows.</summary>
     public AppearanceSettings Appearance { get; set; } = new();
 
+    /// <summary>The fixed folder tiles: slot N is widget folder-N (Settings → Folders). Same on every
+    /// monitor; which monitors show them is the usual per-monitor widget choice.</summary>
+    public List<FolderSlot> Folders { get; set; } = FolderSlot.Normalize(null);
+
     /// <summary>Saved layout for a monitor, or null.</summary>
     public MonitorLayout? FindLayout(string monitorId) =>
         Layouts.FirstOrDefault(kv => string.Equals(kv.Key, monitorId, StringComparison.OrdinalIgnoreCase)).Value;
@@ -158,6 +162,7 @@ internal static class ConfigStore
             // The deserializer builds a plain (case-sensitive) dictionary; monitor ids are compared
             // case-insensitively everywhere else.
             config.Layouts = new Dictionary<string, MonitorLayout>(config.Layouts ?? [], StringComparer.OrdinalIgnoreCase);
+            config.Folders = FolderSlot.Normalize(config.Folders);
             config.Rules ??= [];
             config.Breaks = (config.Breaks ?? new BreakSettings()).Normalized();
             config.Appearance = (config.Appearance ?? new AppearanceSettings()).Normalized();

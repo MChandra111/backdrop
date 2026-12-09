@@ -3,7 +3,7 @@
 **An interactive desktop wallpaper for Windows that doubles as a personal dashboard and an app usage limiter.**
 
 Backdrop replaces your static wallpaper with a live web page that renders *behind your desktop
-icons*: a clock, a Kanban board, a Pomodoro timer, an end-of-day wrap-up card and your screen time, and it can limit or block apps
+icons*: a clock, a Kanban board, a Pomodoro timer, an end-of-day wrap-up card, your screen time and folder shortcuts, and it can limit or block apps
 you want to spend less time in. You can click it like a normal page, it stays out of Alt-Tab and the taskbar, and it
 gets out of the way — pausing itself when a fullscreen app or game covers it.
 
@@ -53,6 +53,10 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   - **Wrap-up** — at 17:00 on weekdays (adjustable) a card asks for "first thing tomorrow", with
     one Windows notification; the next working morning it shows that note until you tick it off.
     Invisible the rest of the day.
+  - **Folder shortcuts** — three tiles at the top left (Photos, Music, Work), each its own icon
+    with no card behind it and each movable on its own. A click opens the folder in File Explorer;
+    a folder that can't be reached (unplugged drive, network share) shows greyed out. Folders are
+    picked in Settings → Folders; the page only ever sends a slot number, never a path.
 - **Text input for widgets** — keyboard input never reaches the wallpaper, so widgets ask the host
   for a small input dialog (`ctx.prompt`).
 - **Usage monitor** — per-app foreground time recorded locally to SQLite (executable names only,
@@ -78,7 +82,6 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   while a fullscreen app covers the monitor.
 
 ### Planned
-- **Folder shortcuts** — folder tiles at the top left of the wallpaper that open in File Explorer.
 - **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app (later).
 
 ---
@@ -105,6 +108,7 @@ flowchart LR
         Ctx["BackdropContext<br/>lifetime · tray · reconcile"]
         Watch["Watchers<br/>display · Explorer restart ·<br/>foreground/fullscreen · power · lock"]
         Usage["UsageTracker → SQLite<br/>RulesEngine · Enforcer<br/>(notify → minimize → overlay)<br/>BreakNudge"]
+        Folders["FolderShortcuts<br/>reachability check ·<br/>explorer.exe"]
         Notify["Notifier<br/>Windows toasts<br/>(tray balloon fallback)"]
         Input["DesktopInput<br/>low-level mouse hook"]
         Cfg["Config + widget catalog<br/>config.json · manifests"]
@@ -115,7 +119,7 @@ flowchart LR
 
     subgraph Page["WebView2 page (per monitor)"]
         Dash["dashboard.js<br/>scene · grid · edit layout"]
-        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · cube clock · kanban ·<br/>pomodoro · wrap-up · screen time"]
+        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · cube clock · kanban ·<br/>pomodoro · wrap-up · screen time ·<br/>folder tiles"]
     end
 
     Watch -- events --> Ctx
@@ -126,11 +130,12 @@ flowchart LR
     Look -- "mood changes" --> Ctx
     Ctx -- "alarms · nudges · limit warnings" --> Notify
     Ctx --> WW
+    Ctx -- "folder-open (slot)" --> Folders
     WW -- "SetParent" --> Worker
     Icons -. "clicks land here" .-> Input
     Input -- "SendMouseInput" --> WW
-    WW -- "layout · look · power · monitor · usage · prompt-result" --> Dash
-    Dash -- "layout-save · alarm · usage-request · prompt" --> WW
+    WW -- "layout · look · power · monitor · usage · prompt-result · folders" --> Dash
+    Dash -- "layout-save · alarm · usage-request · prompt ·<br/>folders-request · folder-open" --> WW
     Dash --> Widgets
 ```
 
@@ -186,13 +191,15 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   Enforcer.cs             escalation: notify → minimize → BlockOverlay; pause
   BreakNudge.cs           "take a break" nudge; held while a fullscreen app is in front
   Notifier.cs             Windows toasts (Start-menu shortcut identity), tray balloon fallback
-  SettingsForm*.cs        Wallpaper, Usage limits and Breaks sections (side nav)
+  SettingsForm*.cs        Wallpaper, Folders, Usage limits, Breaks and Look sections (side nav)
+  FolderShortcuts.cs      folder tiles: reachability check (with timeout), open in File Explorer
   Theme.cs                WinForms palette mirroring the CSS tokens, dark title bar
   PromptForm.cs           one-line text input on behalf of a widget (ctx.prompt)
   Widgets.cs              manifest loader, layout model
   wwwroot/                dashboard page (grid, edit mode); design tokens in dashboard.css,
                           shared widget chrome in widget-base.css, bundled fonts in fonts/
-src/widgets/              clock, cubeclock, kanban, timer (Pomodoro), wrapup, screentime
+src/widgets/              clock, cubeclock, kanban, timer (Pomodoro), wrapup, screentime,
+                          folder-1…5 (folder tiles; 4–5 hidden) sharing folder-shared/
 docs/                     roadmap, decisions log, progress notes
 ```
 
@@ -216,7 +223,7 @@ docs/                     roadmap, decisions log, progress notes
 | — | Wrap-up card: "first thing tomorrow" at the end of the workday, shown again next morning | ✅ Done |
 | 7c | Cozy look: Sunroom/Dusk moods (+ Auto), motion levels, animated scene, Nunito, every widget and window restyled | ✅ Done |
 | 8 | Windows toasts for every notification (calendar widget dropped for now) | ✅ Done |
-| 9 | Folder shortcuts: top-left folder tiles that open in File Explorer | Planned |
+| 9 | Folder shortcuts: Photos / Music / Work tiles at the top left that open in File Explorer | ✅ Done |
 | Z | Website limits via browser extension | Later |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).

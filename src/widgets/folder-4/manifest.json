@@ -1,0 +1,11 @@
+{
+  "id": "folder-4",
+  "name": "Folder 4",
+  "entry": "widget.js",
+  "style": "widget.css",
+  "defaultSize": { "w": 1, "h": 1 },
+  "defaultEnabled": false,
+  "placement": "topLeft",
+  "hidden": true,
+  "settings": []
+}
