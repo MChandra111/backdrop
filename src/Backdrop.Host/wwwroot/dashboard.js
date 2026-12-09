@@ -68,6 +68,31 @@ function hostPrompt(title, placeholder) {
   }
 })();
 
+/** True when one-shot decorative effects may play (not at Still, not under battery saver). */
+const effectsOn = () => state.motion !== "still" && !state.powerSaver;
+
+/**
+ * A soft water ripple across the whole wallpaper from page point (x, y): three rings that grow
+ * and fade. Small elements scaled up (transform/opacity only, on the compositor); each removes
+ * itself when its animation ends, so nothing is left running.
+ */
+function ripple(x, y) {
+  if (!effectsOn() || !Number.isFinite(x) || !Number.isFinite(y)) return;
+  const fx = document.getElementById("fx");
+  const SIZE = 240; // CSS px before scaling
+  const reach = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  for (let i = 0; i < 3; i++) {
+    const ring = document.createElement("div");
+    ring.className = "ripple";
+    ring.style.left = `${x - SIZE / 2}px`;
+    ring.style.top = `${y - SIZE / 2}px`;
+    ring.style.setProperty("--to", ((2 * reach) / SIZE).toFixed(2));
+    ring.style.animationDelay = `${i * 0.28}s`;
+    ring.addEventListener("animationend", () => ring.remove(), { once: true });
+    fx.append(ring);
+  }
+}
+
 // ---------------------------------------------------------------- grid geometry
 
 const pitch = () => state.cell + state.gap;
@@ -157,6 +182,9 @@ function makeContext(spec, entry) {
         send({ type: "alarm", id: spec.instanceId, at, text });
       }
     },
+    /** A soft ripple across the wallpaper from page point (x, y) — e.g. a card's centre from
+     *  getBoundingClientRect(). Skipped at Still and under battery saver. */
+    ripple(x, y) { ripple(x, y); },
     /** Ask the user for one line of text in a small host dialog → Promise<string | null>
      *  (null = cancelled or empty; at most 200 chars). The wallpaper gets no keyboard input. */
     prompt(title, placeholder = "") { return hostPrompt(title, placeholder); },

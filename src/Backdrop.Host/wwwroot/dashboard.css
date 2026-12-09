@@ -202,6 +202,24 @@ body[data-motion="still"] .mote, body:not([data-motion="lively"]) .mote:nth-of-t
   100% { opacity: 0; transform: translate(var(--x), -220px); }
 }
 
+/* One-shot ripple (ctx.ripple): a soft ring, scaled from 240px to cover the screen. */
+#fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+.ripple {
+  position: absolute;
+  width: 240px;
+  height: 240px;
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 58%, color-mix(in srgb, var(--accent-2) 55%, transparent) 66%,
+              color-mix(in srgb, var(--mote) 45%, transparent) 70%, transparent 76%);
+  opacity: 0;
+  animation: ripple 2.4s cubic-bezier(0.2, 0.6, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+@keyframes ripple {
+  0% { transform: scale(0.05); opacity: 0.9; }
+  100% { transform: scale(var(--to)); opacity: 0; }
+}
+
 /* ------------------------------------------------------------------ grid and widgets */
 #grid {
   position: absolute;

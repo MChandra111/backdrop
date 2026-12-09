@@ -64,7 +64,8 @@ export function mount(root, ctx) {
       refuse();
       return false;
     }
-    if (card.col !== "done" && col === "done") s.doneCount++;
+    const finished = card.col !== "done" && col === "done";
+    if (finished) s.doneCount++;
     if (card.col === "done" && col !== "done") s.doneCount = Math.max(0, s.doneCount - 1);
     s.cards.splice(s.cards.indexOf(card), 1);
     card.col = col;
@@ -72,7 +73,32 @@ export function mount(root, ctx) {
     if (at < 0) s.cards.push(card); else s.cards.splice(at, 0, card);
     save();
     render();
+    if (finished) celebrate(id);
     return true;
+  }
+
+  /** Crossed off: sparkles burst from the card and a ripple runs across the wallpaper. One-shot
+   *  CSS animations (each sparkle removes itself); none at Still or under battery saver. */
+  function celebrate(id) {
+    if (ctx.motion === "still" || ctx.powerSaver) return;
+    const el = root.querySelector(`.card[data-id="${CSS.escape(String(id))}"]`);
+    if (!el) return;
+    const r = el.getBoundingClientRect(), base = root.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    const n = ctx.motion === "lively" ? 16 : 10;
+    for (let i = 0; i < n; i++) {
+      const sp = document.createElement("i");
+      sp.className = "sparkle";
+      const angle = (i / n) * 2 * Math.PI + (i % 2) * 0.3, dist = 40 + (i % 3) * 22;
+      sp.style.left = `${cx - base.left}px`;
+      sp.style.top = `${cy - base.top}px`;
+      sp.style.setProperty("--dx", `${(Math.cos(angle) * dist).toFixed(1)}px`);
+      sp.style.setProperty("--dy", `${(Math.sin(angle) * dist * 0.7).toFixed(1)}px`);
+      sp.style.animationDelay = `${(i % 4) * 0.04}s`;
+      sp.addEventListener("animationend", () => sp.remove(), { once: true });
+      root.append(sp);
+    }
+    ctx.ripple?.(cx, cy);
   }
 
   /** The WIP limit said no: shake the Doing column and say why for a moment. */

@@ -51,3 +51,14 @@
          box-shadow: 0 6px 16px var(--shadow); font-size: 14px; }
 .toast[hidden], .ghost[hidden] { display: none; }
 .toast span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Crossed off (moved to Done): little four-point stars burst out and fade. */
+.sparkle { position: absolute; z-index: 6; width: 12px; height: 12px; margin: -6px 0 0 -6px; pointer-events: none;
+           background: var(--accent-2); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+           animation: sparkle 0.9s cubic-bezier(0.2, 0.7, 0.3, 1) both; will-change: transform, opacity; }
+.sparkle:nth-of-type(3n) { background: var(--accent); }
+@keyframes sparkle {
+  0% { transform: translate(0, 0) scale(0.3) rotate(0deg); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(1) rotate(90deg); opacity: 0; }
+}
