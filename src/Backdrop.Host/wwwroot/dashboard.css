@@ -109,10 +109,11 @@ body[data-mood="dusk"] {
                     nothing; battery saver and Still pause them (the host also hides + suspends the
                     whole WebView while a fullscreen app covers the monitor).
    --card-bob       Lively only: the slow bob of panels (animation name, or none).
-   --card-lift      Gentle/Lively: the small lift under the mouse (a transform, or none). */
-body { --ambient-state: running; --card-bob: none; --card-lift: translateY(-3px) rotate(-0.4deg); }
+   --card-lift      Gentle/Lively: the small lift under the mouse (a transform, or none).
+   --ambient-on     1, or 0 where a purely decorative moving thing should vanish (mug steam). */
+body { --ambient-state: running; --ambient-on: 1; --card-bob: none; --card-lift: translateY(-3px) rotate(-0.4deg); }
 body[data-motion="lively"] { --card-bob: bob; }
-body[data-motion="still"], body.saver { --ambient-state: paused; --card-bob: none; --card-lift: none; }
+body[data-motion="still"], body.saver { --ambient-state: paused; --ambient-on: 0; --card-bob: none; --card-lift: none; }
 body.editing { --card-bob: none; --card-lift: none; }
 
 html, body {
