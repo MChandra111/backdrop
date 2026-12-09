@@ -42,30 +42,63 @@ internal sealed class Notifier
     }
 
     /// <summary>
-    /// Give this unpackaged exe a toast identity. Windows only shows toasts for a registered
-    /// AppUserModelID; packaged apps get one from their manifest, classic apps normally need a
-    /// Start-menu shortcut carrying it. The HKCU "AppUserModelId" key below is the shortcut-free
-    /// registration (the same one the Windows Community Toolkit uses): per user, no admin.
-    /// Must run before any window exists, because the process-wide ID is read when windows are created.
+    /// Give this unpackaged exe a toast identity. Windows only shows toasts for an AppUserModelID it
+    /// knows; packaged apps get one from their manifest, classic exes from a Start-menu shortcut
+    /// that carries the ID. (A shortcut-free HKCU "AppUserModelId" key was tried first: on Windows 10
+    /// 22H2 the notifier then reports "element not found" / DisabledForUser and drops every toast.)
+    /// Per user, no admin. Must run before any window exists: the process-wide ID is read when
+    /// windows are created.
     /// </summary>
     public static void RegisterIdentity()
     {
         try
         {
-            using var key = Registry.CurrentUser.CreateSubKey($@"Software\Classes\AppUserModelId\{AppId}");
-            key.SetValue("DisplayName", AppName);
-            // Also stamps our windows with the same ID (taskbar grouping) — harmless, and it makes
-            // Windows attribute the toasts to this process rather than "Windows Explorer".
+            // Rewritten every start (one small file) so it always points at the exe that's running,
+            // whether that's bin\Debug during development or a published copy.
+            string lnk = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), $"{AppName}.lnk");
+            WriteShortcut(lnk, Environment.ProcessPath ?? Application.ExecutablePath);
+            RemoveOldRegistryIdentity();
+
+            // Also stamps our windows with the same ID (taskbar grouping) — harmless, and it ties
+            // the toasts to this process and to the shortcut above.
             var hr = PInvoke.SetCurrentProcessExplicitAppUserModelID(AppId);
             Log.Info(hr.Succeeded
-                ? $"Toast identity '{AppId}' registered."
+                ? $"Toast identity '{AppId}' registered via Start-menu shortcut."
                 : $"SetCurrentProcessExplicitAppUserModelID failed (0x{hr.Value:X8}); toasts may be attributed oddly.");
         }
         catch (Exception ex)
         {
-            Log.Error($"Toast identity registration failed: {ex.Message}");
+            Log.Error($"Toast identity registration failed: {ex.GetType().Name} 0x{ex.HResult:X8} {ex.Message}");
         }
     }
+
+    /// <summary>Create the .lnk via the shell's COM ShellLink object; the AppUserModelID is a property
+    /// on the link's property store (System.AppUserModel.ID), which is what the toast platform reads.</summary>
+    private static unsafe void WriteShortcut(string lnkPath, string exePath)
+    {
+        var link = (Windows.Win32.UI.Shell.IShellLinkW)new Windows.Win32.UI.Shell.ShellLink();
+        link.SetPath(exePath);
+        link.SetWorkingDirectory(Path.GetDirectoryName(exePath)!);
+        link.SetDescription("Backdrop: interactive wallpaper dashboard");
+
+        var store = (Windows.Win32.UI.Shell.PropertiesSystem.IPropertyStore)link;
+        fixed (char* id = AppId)
+        {
+            // PROPVARIANT holding a borrowed wide string (VT_LPWSTR). SetValue copies it, so pointing
+            // at our pinned string is fine and nothing needs PropVariantClear.
+            var value = default(Windows.Win32.System.Com.StructuredStorage.PROPVARIANT);
+            value.Anonymous.Anonymous.vt = Windows.Win32.System.Variant.VARENUM.VT_LPWSTR;
+            value.Anonymous.Anonymous.Anonymous.pwszVal = id;
+            store.SetValue(PInvoke.PKEY_AppUserModel_ID, value);
+        }
+
+        store.Commit();
+        ((Windows.Win32.System.Com.IPersistFile)link).Save(lnkPath, true);
+    }
+
+    /// <summary>The first attempt at this phase wrote this key; tidy it away (no-op if absent).</summary>
+    private static void RemoveOldRegistryIdentity() =>
+        Registry.CurrentUser.DeleteSubKey($@"Software\Classes\AppUserModelId\{AppId}", throwOnMissingSubKey: false);
 
     /// <param name="tag">Optional: a later toast with the same tag replaces this one (e.g. break nudges).</param>
     public void Show(string text, NotifyKind kind = NotifyKind.Info, string? tag = null)
@@ -88,9 +121,21 @@ internal sealed class Notifier
         try
         {
             // Checked every time: the user can switch Backdrop off in Windows Settings while we run.
-            if (_toasts.Setting != NotificationSetting.Enabled)
+            // For an app registered without a Start-menu shortcut this getter can throw ("element
+            // not found") even though Show works, so an exception here means "unknown", not "off".
+            NotificationSetting? setting = null;
+            try
             {
-                LogFallbackOnce($"toasts are switched off ({_toasts.Setting})");
+                setting = _toasts.Setting;
+            }
+            catch (Exception ex)
+            {
+                LogSettingErrorOnce(ex);
+            }
+
+            if (setting is { } s && s != NotificationSetting.Enabled)
+            {
+                LogFallbackOnce($"toasts are switched off ({s})");
                 return false;
             }
 
@@ -117,8 +162,20 @@ internal sealed class Notifier
         }
         catch (Exception ex)
         {
-            LogFallbackOnce(ex.Message);
+            // WinRT errors often carry an empty Message; the HRESULT is what identifies them.
+            LogFallbackOnce($"{ex.GetType().Name} 0x{ex.HResult:X8} {ex.Message}".TrimEnd());
             return false;
+        }
+    }
+
+    private bool _loggedSettingError;
+
+    private void LogSettingErrorOnce(Exception ex)
+    {
+        if (!_loggedSettingError)
+        {
+            _loggedSettingError = true;
+            Log.Info($"Toast on/off state unreadable (0x{ex.HResult:X8}); trying to show toasts anyway.");
         }
     }
 

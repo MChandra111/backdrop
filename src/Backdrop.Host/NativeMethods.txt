@@ -82,3 +82,8 @@ SHQueryUserNotificationState
 
 // Phase 8: toast identity for an unpackaged exe (Notifier.cs)
 SetCurrentProcessExplicitAppUserModelID
+ShellLink
+IShellLinkW
+IPropertyStore
+IPersistFile
+PKEY_AppUserModel_ID
