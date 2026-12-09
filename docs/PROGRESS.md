@@ -3,7 +3,18 @@
 ## Current state
 _Overwritten every session. Keep it short._
 
-**Phase 7 (visual design pass) is built and verified by the owner on both monitors.** Look:
+**Phase 7b (cube clock) is done and merged (PR #6); the owner confirmed it on screen ("looks
+right").** Widget `src/widgets/cubeclock/` ("Cube clock", off by default, 10×4): big HH:MM in a 5×7
+dot matrix where each dot is a 2×2 block of bevelled flat cubes; a side column holds the date
+("Tue / Dec 08") over half-size seconds. Hover pushes cubes, a fast sweep shakes/tumbles them
+(orange while moving), springs pull them back, digit changes fly cubes to new cells. Animation
+frames run only while cubes move. Look picked on the tuning bench
+(https://claude.ai/artifact/1ExVfF3jj19h116WjWERpD); live demo of the real widget code:
+https://claude.ai/artifact/TdDhZp682TCZpvUaUDNPnY.
+- Not separately reported by the owner: idle CPU with seconds on/off, battery saver, second monitor.
+  Check these in passing (seconds on = a ~0.35 s animation burst every second).
+
+Earlier: **Phase 7 (visual design pass) verified by the owner on both monitors.** Look:
 "Instrument" (picked from three live mockups) — near-black dot grid, hairline panels with an orange
 corner mark, mono numerals, one orange signal colour. Design tokens are CSS custom properties in
 `wwwroot/dashboard.css`, inherited by every widget's shadow root; fonts bundled in `wwwroot/fonts`.

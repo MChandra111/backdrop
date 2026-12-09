@@ -1,0 +1,18 @@
+{
+  "id": "cubeclock",
+  "name": "Cube clock",
+  "entry": "widget.js",
+  "style": "widget.css",
+  "defaultSize": { "w": 10, "h": 4 },
+  "defaultEnabled": false,
+  "settings": [
+    { "key": "showSeconds", "label": "Show seconds", "type": "boolean", "default": true,
+      "help": "Seconds animate every second, which costs a little CPU. Always hidden under battery saver." },
+    { "key": "showDate", "label": "Show date", "type": "boolean", "default": true },
+    { "key": "reaction", "label": "Mouse reaction", "type": "number", "default": 1,
+      "help": "How strongly the cubes react to the cursor: 0 = not at all, 1 = normal, up to 3." },
+    { "key": "digitChange", "label": "Digit change", "type": "string", "default": "fly",
+      "help": "fly = cubes fly to their new places, pop = old cubes shrink and new ones pop in, snap = instant." },
+    { "key": "glow", "label": "Moving cubes glow orange", "type": "boolean", "default": true }
+  ]
+}

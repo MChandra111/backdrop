@@ -69,3 +69,8 @@ One line each: date — decision — why.
 - 2026-12-08 — Settings uses a side nav of toggle buttons instead of a TabControl, whose tab strip can't be drawn dark on Windows 10; DateTimePickers stay light (accepted).
 - 2026-12-08 — Debug toolbar (Ping host, reply, monitor label) removed from the wallpaper; the monitor description is kept as body[data-monitor] for DevTools.
 - 2026-12-08 — Host→page posts swallow the exception from a WebView2 orphaned by an Explorer restart (it crashed the app); the TaskbarCreated rebuild sends fresh state.
+- 2026-12-08 — Cube clock is a separate widget (`cubeclock`, off by default) rather than a mode of the clock: different settings and cost profile, and the plain clock stays the cheap default.
+- 2026-12-08 — Cube clock look picked by the owner on the tuning bench: each font dot is a 2×2 block of flat cubes (gradient + bevel, 12% gap), default widget 10×4, seconds on; no AM/PM on the date. Unlit cells are cached in an offscreen canvas. Frame loop: requestAnimationFrame only while a cube moves, stopped once all are within 0.5 px of rest.
+- 2026-12-08 — Cube clock: each seconds tick costs a ~0.35 s animation burst (~2 ms/frame at 10×4), so seconds are a setting; digit-change flights use a stiffer, near-critically damped spring than mouse pushes for that reason.
+- 2026-12-08 — Cube clock settles instantly if a requested animation frame hasn't run for > 1 s (rAF pauses in hidden/suspended pages) so the time never freezes.
+- 2026-12-08 — Cube clock layout: seconds at half size on the main baseline and the date (short weekday over day + month, first letter capitalised in every locale) share a side column, so HH:MM gets the width; unlit cells at 2.5% alpha.

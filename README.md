@@ -37,6 +37,11 @@ _Coming soon: the dashboard on both monitors, edit-layout mode, Settings and the
 - **Widget system** — widgets are small ES modules with a JSON manifest, isolated in shadow
   DOM, laid out on a per-monitor grid you can drag and resize in *Edit layout* mode.
 - **Widgets:** clock · screen time, plus productivity widgets:
+  - **Cube clock** — the time in a 5×7 dot matrix drawn with bold 2×2 blocks of small bevelled cubes, with half-size
+    seconds and a short date in a column beside the minutes. The cursor pushes them
+    away, a fast sweep shakes and tumbles them (they glow orange while moving), springs pull
+    them home, and on each change the cubes fly to their new places. Animation frames run only
+    while cubes move, so it idles at zero.
   - **Kanban board** — To do / Doing / Done with a work-in-progress limit on Doing (default 2:
     a third card is refused with a shake and a hint). Drag cards or use the hover ◀ ▶ buttons;
     edit, delete with Undo; Done clears at midnight and keeps a "done today" count.
@@ -94,7 +99,7 @@ flowchart LR
 
     subgraph Page["WebView2 page (per monitor)"]
         Dash["dashboard.js<br/>grid · edit layout"]
-        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · kanban · pomodoro ·<br/>day bar · screen time"]
+        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · cube clock · kanban ·<br/>pomodoro · day bar · screen time"]
     end
 
     Watch -- events --> Ctx
@@ -167,7 +172,7 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   Widgets.cs              manifest loader, layout model
   wwwroot/                dashboard page (grid, edit mode); design tokens in dashboard.css,
                           shared widget chrome in widget-base.css, bundled fonts in fonts/
-src/widgets/              clock, kanban, timer (Pomodoro), daybar, screentime
+src/widgets/              clock, cubeclock, kanban, timer (Pomodoro), daybar, screentime
 docs/                     roadmap, decisions log, progress notes
 ```
 
@@ -185,6 +190,7 @@ docs/                     roadmap, decisions log, progress notes
 | 6 | ADHD-friendly productivity widgets: focus list, visual timer, day bar, 7-day habit dots | ✅ Done |
 | 6b | Widget revisions: Kanban board (WIP limit), Pomodoro with host alarm chain; Focus + tracker removed | ✅ Done |
 | 7 | Visual design pass: "Instrument" look, design tokens, themed Settings/dialogs/block screen | ✅ Done |
+| 7b | Cube clock: dot-matrix digits of cubes that react to the mouse (spring physics) | ✅ Done |
 | 8 | Website limits via browser extension | Planned |
 | 9 | Reminders, calendar widget | Planned |
 
