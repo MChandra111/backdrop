@@ -55,6 +55,9 @@ _Coming soon: the dashboard on both monitors, edit-layout mode, Settings and the
 - **App limits** — per app: a daily time limit, blocked hours, or always blocked. Escalates from a
   notification to minimising the app after 30 s to a block screen for the rest of the day — it
   never kills a process, and a hard-coded list of system processes is never touched.
+- **Break nudge** — after 90 minutes at the screen without a break (5+ minutes locked, asleep or
+  idle) one quiet tray notification, then one every 30 minutes. Time in a fullscreen game counts, but
+  a nudge due then waits until you leave fullscreen, so a game is never interrupted. Settings → Breaks.
 - **Pause blocking** from the tray — unlocks only after a 30-second countdown, lasts an hour.
 - **"Instrument" look** — near-black dot grid, hairline panels with an orange corner mark, mono
   numerals (bundled JetBrains Mono + IBM Plex Sans, no network), one orange signal colour. All
@@ -88,7 +91,7 @@ flowchart LR
     subgraph Host["Backdrop.Host (.NET 8 WinForms, tray app)"]
         Ctx["BackdropContext<br/>lifetime · tray · reconcile"]
         Watch["Watchers<br/>display · Explorer restart ·<br/>foreground/fullscreen · power · lock"]
-        Usage["UsageTracker → SQLite<br/>RulesEngine · Enforcer<br/>(notify → minimize → overlay)"]
+        Usage["UsageTracker → SQLite<br/>RulesEngine · Enforcer<br/>(notify → minimize → overlay)<br/>BreakNudge"]
         Input["DesktopInput<br/>low-level mouse hook"]
         Cfg["Config + widget catalog<br/>config.json · manifests"]
         Settings["Settings window"]
@@ -164,7 +167,8 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   UsageTracker.cs         foreground segments (lock/sleep/idle aware) → UsageStore (SQLite)
   RulesEngine.cs          pure rule evaluation: limit / blocked hours / always
   Enforcer.cs             escalation: notify → minimize → BlockOverlay; pause
-  SettingsForm*.cs        Wallpaper + Usage limits sections (side nav)
+  BreakNudge.cs           "take a break" tray nudge; held while a fullscreen app is in front
+  SettingsForm*.cs        Wallpaper, Usage limits and Breaks sections (side nav)
   Theme.cs                WinForms palette mirroring the CSS tokens, dark title bar
   PromptForm.cs           one-line text input on behalf of a widget (ctx.prompt)
   Widgets.cs              manifest loader, layout model
@@ -190,6 +194,7 @@ docs/                     roadmap, decisions log, progress notes
 | 7 | Visual design pass: "Instrument" look, design tokens, themed Settings/dialogs/block screen | ✅ Done |
 | 7b | Cube clock: dot-matrix digits of cubes that react to the mouse (spring physics) | ✅ Done |
 | — | Day bar widget removed (owner works from an office; it didn't help) | ✅ Done |
+| — | Break nudge: tray reminder after long stretches, held during fullscreen games | ✅ Done |
 | 8 | Website limits via browser extension | Planned |
 | 9 | Reminders, calendar widget | Planned |
 
