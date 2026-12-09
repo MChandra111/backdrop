@@ -190,7 +190,7 @@ docs/                     roadmap, decisions log, progress notes
 | 6 | ADHD-friendly productivity widgets: focus list, visual timer, day bar, 7-day habit dots | ✅ Done |
 | 6b | Widget revisions: Kanban board (WIP limit), Pomodoro with host alarm chain; Focus + tracker removed | ✅ Done |
 | 7 | Visual design pass: "Instrument" look, design tokens, themed Settings/dialogs/block screen | ✅ Done |
-| 7b | Cube clock: dot-matrix digits of cubes that react to the mouse (spring physics) | 🔍 Built, awaiting owner check |
+| 7b | Cube clock: dot-matrix digits of cubes that react to the mouse (spring physics) | ✅ Done |
 | 8 | Website limits via browser extension | Planned |
 | 9 | Reminders, calendar widget | Planned |
 

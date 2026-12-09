@@ -80,7 +80,7 @@ Clock digits built from small cubes that move and shake when the mouse passes ov
 - [x] Layout: big HH:MM; side column with a short date ("Tue / Dec 08") over half-size seconds
 - [x] Digit changes: cubes fly to their new cells (or pop / snap; setting)
 - [x] Frame loop only while cubes move; battery saver = static cubes, minutes only
-- [ ] Owner confirms on screen: readable time, hover/sweep, digit changes, idle CPU < 1%, battery saver, both monitors
+- [x] Owner confirms on screen (look and feel; CPU, battery saver and second monitor not separately reported)
 
 ## Phase 8 — Websites
 - [ ] MV3 extension (Chrome/Edge) reports active-tab domain over localhost WebSocket + shared secret
