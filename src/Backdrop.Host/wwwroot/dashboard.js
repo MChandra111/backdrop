@@ -2,7 +2,7 @@
 // exporting mount(root, ctx)) into its own shadow root, positions it on a grid, and lets the user
 // move/resize widgets in "Edit layout" mode. No framework, no build step.
 //
-// Host → page messages: monitor, power, pong, layout, usage, prompt-result.
+// Host → page messages: monitor, power, look, pong, layout, usage, prompt-result.
 // Page → host: ping, layout-save, alarm, usage-request, prompt.
 
 const webview = window.chrome?.webview;
@@ -15,8 +15,10 @@ const state = {
   cell: 96,
   gap: 12,
   powerSaver: false,
+  mood: "sunroom",   // "sunroom" | "dusk" (Auto is resolved by the host)
+  motion: "gentle",  // "still" | "gentle" | "lively"
   editing: false,
-  /** @type {Map<string, {spec: any, el: HTMLElement, instance: any, settingsJson: string, powerListeners: Set<Function>, usageListeners: Set<Function>}>} */
+  /** @type {Map<string, {spec: any, el: HTMLElement, instance: any, settingsJson: string, powerListeners: Set<Function>, usageListeners: Set<Function>, lookListeners: Set<Function>}>} */
   widgets: new Map(),
 };
 
@@ -44,6 +46,27 @@ function hostPrompt(title, placeholder) {
     send({ type: "prompt", id, title: String(title ?? ""), placeholder: String(placeholder ?? "") });
   });
 }
+
+// ---------------------------------------------------------------- scene
+
+// Light motes (fireflies at Dusk): created once, then pure CSS. Positions are fixed (no randomness)
+// so every monitor and reload looks the same. CSS shows 10 at Gentle, all at Lively, none at Still.
+(function addMotes() {
+  const scene = document.getElementById("scene");
+  const MOTES = 22;
+  for (let i = 0; i < MOTES; i++) {
+    const m = document.createElement("i");
+    m.className = "mote";
+    // Spread across the width and over the lower half (above the hills), varied size/speed/phase.
+    m.style.left = `${(i * 37 + 5) % 97}%`;
+    m.style.top = `${48 + ((i * 29) % 44)}%`;
+    m.style.setProperty("--s", `${4 + (i % 4) * 2}px`);
+    m.style.setProperty("--d", `${9 + (i % 7)}s`);
+    m.style.setProperty("--dl", `-${((i * 1.7) % 12).toFixed(1)}s`);
+    m.style.setProperty("--x", `${(i % 2 ? 1 : -1) * (20 + (i % 5) * 18)}px`);
+    scene.append(m);
+  }
+})();
 
 // ---------------------------------------------------------------- grid geometry
 
@@ -101,6 +124,13 @@ function makeContext(spec, entry) {
     get powerSaver() { return state.powerSaver; },
     /** Called with true/false when battery saver changes. */
     onPowerChange(fn) { entry.powerListeners.add(fn); },
+    /** "sunroom" | "dusk": the colour mood in effect (tokens on body already follow it). */
+    get mood() { return state.mood; },
+    /** "still" | "gentle" | "lively": how much ambient motion the user wants. */
+    get motion() { return state.motion; },
+    /** Called with {mood, motion} when either changes: for colours read from tokens into a canvas,
+     *  or motion done in JS. Plain CSS needs nothing: the tokens switch by themselves. */
+    onLookChange(fn) { entry.lookListeners.add(fn); },
     /** Called with {totalSeconds, paused, apps:[{exe,name,seconds,limitSeconds,blocked}]} whenever
      *  the host sends today's usage (each time the desktop comes to the front, and on request). */
     onUsage(fn) { entry.usageListeners.add(fn); },
@@ -157,7 +187,7 @@ async function mountWidget(spec) {
   el.append(content, overlay);
   gridEl.append(el);
 
-  const entry = { spec, el, instance: null, settingsJson: JSON.stringify(spec.settings), powerListeners: new Set(), usageListeners: new Set() };
+  const entry = { spec, el, instance: null, settingsJson: JSON.stringify(spec.settings), powerListeners: new Set(), usageListeners: new Set(), lookListeners: new Set() };
   state.widgets.set(spec.instanceId, entry);
   place(el, spec);
 
@@ -293,6 +323,21 @@ webview?.addEventListener("message", (e) => {
         }
       }
       break;
+    case "look": {
+      const mood = msg.mood === "dusk" ? "dusk" : "sunroom";
+      const motion = ["still", "gentle", "lively"].includes(msg.motion) ? msg.motion : "gentle";
+      if (mood === state.mood && motion === state.motion && document.body.dataset.mood) break;
+      state.mood = mood;
+      state.motion = motion;
+      document.body.dataset.mood = mood;
+      document.body.dataset.motion = motion;
+      for (const w of state.widgets.values()) {
+        for (const fn of w.lookListeners) {
+          try { fn({ mood, motion }); } catch (err) { console.error(err); }
+        }
+      }
+      break;
+    }
     case "pong":
       console.log(`Host replied #${msg.count} (Display ${msg.display})`);
       break;

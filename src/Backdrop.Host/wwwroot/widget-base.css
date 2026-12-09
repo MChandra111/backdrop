@@ -1,8 +1,9 @@
 /* Shared base style, loaded into every widget's shadow root before the widget's own CSS.
-   Colours, fonts and sizes come from the design tokens on :root in dashboard.css (custom
+   Colours, fonts, sizes and motion switches come from the tokens on body in dashboard.css (custom
    properties inherit through the shadow boundary; `all: initial` below does not reset them). */
 :host { all: initial; }
 
+/* The panel: warm paper (or dusk teal), 24px corners, a soft shadow and a thin top highlight. */
 .root {
   position: absolute;
   inset: 0;
@@ -11,56 +12,63 @@
   border-radius: var(--radius);
   background: var(--card);
   border: 1px solid var(--card-edge);
+  box-shadow: 0 10px 30px var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.35);
   color: var(--ink-1);
   font-family: var(--font-ui);
   font-size: 15px;
-  line-height: 1.35;
+  line-height: 1.4;
   overflow: hidden;
   user-select: none;
   cursor: default;
+  /* Lively: a slow bob (keyframes must live in this shadow sheet). Gentle/Lively: lift on hover.
+     A springy curve makes the lift settle with a tiny overshoot. */
+  animation: var(--card-bob) 7s ease-in-out infinite;
+  animation-play-state: var(--ambient-state);
+  transition: transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
+.root:not(.bare):hover { transform: var(--card-lift); }
+@keyframes bob { 50% { transform: translateY(-4px); } }
 
-/* The "instrument" corner mark. A widget without a panel (the clock) sets .bare. */
-.root::before {
-  content: "";
-  position: absolute;
-  left: -1px;
-  top: -1px;
-  width: 14px;
-  height: 14px;
-  border-left: 2px solid var(--accent);
-  border-top: 2px solid var(--accent);
-  pointer-events: none;
-}
-.root.bare { background: none; border: none; }
-.root.bare::before { display: none; }
+/* A widget without a panel (clocks; Wrap-up while hidden) sets .bare. */
+.root.bare { background: none; border: none; box-shadow: none; animation: none; }
 
-/* Widget label: small mono, lowercase, dim — reads as a gauge label, not a heading. */
+/* Widget heading: rounded, bold, with a small butter (peach at Dusk) dot. */
 .title {
-  font: 500 13px var(--font-num);
-  text-transform: lowercase;
-  letter-spacing: 0.02em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 800 17px var(--font-ui);
   color: var(--ink-2);
   margin-bottom: 10px;
 }
-
-button {
-  font: 500 13px var(--font-ui);
-  color: var(--ink-1);
-  padding: 0.35em 0.9em;
-  background: transparent;
-  border: 1px solid var(--edge-strong);
-  border-radius: var(--radius);
-  cursor: pointer;
+.title::before {
+  content: "";
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent-2);
 }
 
-button:hover { background: var(--fill-3); }
-button:active { background: var(--accent-soft); }
-button:disabled { opacity: 0.35; cursor: default; }
-button.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
-button.primary:hover { filter: brightness(1.1); }
+/* Pill buttons. */
+button {
+  font: 700 14px var(--font-ui);
+  color: var(--ink-1);
+  padding: 0.4em 1.05em;
+  background: var(--accent-soft);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.3, 1.8, 0.5, 1), background 0.15s;
+}
 
-.num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+button:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+button:active { transform: scale(0.96); }
+button:disabled { opacity: 0.4; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 4px 12px var(--accent-glow); }
+button.primary:hover { filter: brightness(1.06); }
+
+.num { font-family: var(--font-num); font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* Thin scrollbars that don't shout (Kanban columns). */
 * { scrollbar-width: thin; scrollbar-color: var(--rail-fill) transparent; }
