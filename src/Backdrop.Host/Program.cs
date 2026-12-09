@@ -32,6 +32,8 @@ internal static class Program
         }
 
         Log.Info($"Starting (OS {Environment.OSVersion.Version}).");
+        Notifier.RegisterIdentity(); // before any window: sets the process-wide AppUserModelID
+
         Application.Run(new BackdropContext());
         Log.Info("Exited.");
     }
