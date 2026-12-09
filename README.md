@@ -78,6 +78,7 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   while a fullscreen app covers the monitor.
 
 ### Planned
+- **Folder shortcuts** — folder tiles at the top left of the wallpaper that open in File Explorer.
 - **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app (later).
 
 ---
@@ -215,6 +216,7 @@ docs/                     roadmap, decisions log, progress notes
 | — | Wrap-up card: "first thing tomorrow" at the end of the workday, shown again next morning | ✅ Done |
 | 7c | Cozy look: Sunroom/Dusk moods (+ Auto), motion levels, animated scene, Nunito, every widget and window restyled | ✅ Done |
 | 8 | Windows toasts for every notification (calendar widget dropped for now) | ✅ Done |
+| 9 | Folder shortcuts: top-left folder tiles that open in File Explorer | Planned |
 | Z | Website limits via browser extension | Later |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).

@@ -111,6 +111,16 @@ Owner's scope call: toasts only. No reminders widget; the calendar widget is dro
 Calendar widget (read-only Google / Microsoft Graph events, OAuth + DPAPI tokens): dropped for now
 by the owner on 2026-12-08 ("never busy enough to need a calendar view"). Re-add as a phase if wanted.
 
+## Phase 9 — Folder shortcuts
+Folders at the top left of the wallpaper that open folders in File Explorer. Items are refined by
+the session that builds it.
+- [ ] `folders` widget, placed top left by default: one cozy folder tile per entry (icon + name)
+- [ ] Click opens the folder in File Explorer via the host (page sends a path id, never a raw path to run)
+- [ ] Settings: add (folder picker), rename, reorder and remove entries; saved in config.json
+- [ ] Missing or unreachable folder (unplugged drive, network share) shows greyed out, no crash
+- [ ] Decide with the owner: Windows desktop icons also sit top left — hide them, move the widget, or keep both
+- [ ] Owner confirms on screen
+
 <!-- The owner has more phases to add between here and Phase Z. -->
 
 ## Phase Z — Websites (PARKED: last, only when the owner says so)

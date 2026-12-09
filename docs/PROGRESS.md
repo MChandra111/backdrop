@@ -23,5 +23,4 @@ Still open from before:
   focusing click on the desktop isn't forwarded.
 - Branch history: the fonts commit (0893b0c) has a mangled dashboard.css header, fixed in the next commit.
 
-**Next step:** the owner adds the next phase(s) to ROADMAP.md, then `/next-phase`. Only Phase Z
-(website limits, parked) has unchecked items right now.
+**Next step:** `/clear`, then `/next-phase` → Phase 9 (folder shortcuts at the top left of the wallpaper).
