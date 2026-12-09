@@ -77,6 +77,7 @@ Clock digits built from small cubes that move and shake when the mouse passes ov
 - [x] Tuning preview page (cube gap/depth, mouse reach/push/shake, springs, digit-change mode)
 - [x] `cubeclock` widget: 5×7 dot-matrix cubes on one canvas, each dot a 2×2 block of flat bevelled cubes (owner's pick on the bench, over pseudo-3D and thin flat)
 - [x] Spring physics: hover pushes cubes away, a fast sweep shakes and tumbles them; moving cubes glow orange
+- [x] Layout: big HH:MM; side column with a short date ("Tue / Dec 08") over half-size seconds
 - [x] Digit changes: cubes fly to their new cells (or pop / snap; setting)
 - [x] Frame loop only while cubes move; battery saver = static cubes, minutes only
 - [ ] Owner confirms on screen: readable time, hover/sweep, digit changes, idle CPU < 1%, battery saver, both monitors

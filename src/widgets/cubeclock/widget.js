@@ -1,5 +1,6 @@
-// Cube clock: HH:MM(:SS) in a 5×7 dot-matrix font where every dot is a 2×2 block of small
-// bevelled square cubes on one <canvas>. The cursor pushes nearby cubes away, a fast sweep shakes and tumbles them, and springs
+// Cube clock: HH:MM in a 5×7 dot-matrix font where every dot is a 2×2 block of small bevelled
+// square cubes on one <canvas>. A column on the right holds the date (top) and half-size seconds
+// (bottom, on the digits' baseline), so the main digits get the width. The cursor pushes nearby cubes away, a fast sweep shakes and tumbles them, and springs
 // pull them home. When a digit changes, its cubes fly to their new cells (or pop / snap).
 //
 // Idle cost: requestAnimationFrame runs only while some cube is still moving and stops once all
@@ -32,7 +33,10 @@ const cellsOf = (ch) => FONT[ch].flatMap((row, r) => [...row].flatMap((b, c) => 
 const GAP = 0.12;        // space between cubes
 const SHADE = 0.62;      // bottom of each cube's gradient: 1 = flat, lower = darker bottom
 const BEVEL = 0.24;      // lit top/left and shaded bottom/right edge, as a fraction of half the cube
-const GHOST = 0.05;      // alpha of unlit cells (0 = hidden)
+const GHOST = 0.025;     // alpha of unlit cells (0 = hidden)
+const SMALL = 0.5;       // seconds are drawn at this fraction of the main digits
+const SIDE_W = 11;       // side column width in main-cell units: two half-size digits + gap
+const SIDE_SEP = 3;      // space between the minutes and the side column
 const RADIUS = 2.6;      // cursor reach, in cells
 const PUSH = 0.55;       // offset at the cursor while hovering, in cells
 const SHAKE = 1.0, SPIN = 1.0;
@@ -48,12 +52,11 @@ function hex(value, fallback) {
 }
 
 export function mount(root, ctx) {
-  root.innerHTML = `<canvas aria-label="Clock"></canvas><div class="date"></div>`;
+  root.innerHTML = `<canvas aria-label="Clock"></canvas><div class="date"><span class="wd"></span><span class="dm"></span></div>`;
   const canvas = root.querySelector("canvas");
   const dateEl = root.querySelector(".date");
   const g = canvas.getContext("2d");
   const ghostCanvas = document.createElement("canvas");
-  dateEl.hidden = ctx.settings.showDate === false;
 
   const reaction = Math.max(0, Math.min(3, Number(ctx.settings.reaction ?? 1) || 0));
   const changeMode = ["fly", "pop", "snap"].includes(ctx.settings.digitChange) ? ctx.settings.digitChange : "fly";
@@ -63,23 +66,29 @@ export function mount(root, ctx) {
   const ACC = hex(css.getPropertyValue("--accent"), [255, 106, 43]);
   const BG = hex(css.getPropertyValue("--bg-base"), [10, 11, 12]);
 
-  let slots = [], cubes = [], ghosts = [], cols = 0, text = "";
+  let slots = [], cubes = [], cols = 0, mainCols = 0, side = false, shape = "";
   let P = 10, ox = 0, oy = 0, dpr = 1, cssW = 0, cssH = 0;
+  const showDate = ctx.settings.showDate !== false;
   let field = null, lastMove = null, raf = 0, rafAt = 0, lastT = 0, timer = 0;
 
   // ------------------------------------------------------------ model
-  function buildSlots(t) {
+  // A slot is one glyph. `col` is its left edge in main-cell units; `small` slots are the seconds.
+  // layout() gives every slot its pixel origin (x0, y0) and pitch (p).
+  function buildSlots(main, secs) {
     slots = []; cubes = []; let c = 0;
-    for (const ch of t) {
-      slots.push({ col: c, glyph: null, colon: ch === ":", cubes: [] });
+    for (const ch of main) {
+      slots.push({ col: c, small: false, glyph: null, colon: ch === ":", cubes: [] });
       c += (ch === ":" ? 1 : 5) * SX + SX;
     }
-    cols = c - SX;
-    ghosts = GHOST > 0 ? slots.flatMap((s) => (s.colon ? [] : Array.from({ length: GW * GH }, (_, i) => [s.col + (i % GW), (i / GW) | 0]))) : [];
+    mainCols = c - SX;
+    side = secs.length > 0 || showDate;
+    let sc = mainCols + SIDE_SEP;
+    for (const ch of secs) { slots.push({ col: sc, small: true, glyph: null, colon: false, cubes: [] }); sc += (GW + SX) * SMALL; }
+    cols = mainCols + (side ? SIDE_SEP + SIDE_W : 0);
   }
 
   function spawn(slot, c, r, s) {
-    const q = { hx: slot.col + c, hy: r, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, s, st: 1, slot, dying: false, fly: false };
+    const q = { hx: c, hy: r, x: 0, y: 0, vx: 0, vy: 0, a: 0, va: 0, s, st: 1, slot, dying: false, fly: false };
     slot.cubes.push(q); cubes.push(q);
   }
 
@@ -90,12 +99,11 @@ export function mount(root, ctx) {
     for (const s of slots) s.cubes = s.cubes.filter((q) => !dead(q));
   }
 
-  /** Show "HH:MM" or "HH:MM:SS"; only glyphs that changed get new cubes. */
-  function setText(t, animate) {
-    if (t.length !== text.length || [...t].some((ch, i) => (ch === ":") !== (text[i] === ":"))) {
-      buildSlots(t); layout(); animate = false;
-    }
-    text = t;
+  /** Show `main` ("12:34") and `secs` ("56" or ""); only glyphs that changed get new cubes. */
+  function setText(main, secs, animate) {
+    const k = main.replace(/\d/g, "0") + "|" + secs.length;
+    if (k !== shape) { shape = k; buildSlots(main, secs); layout(); animate = false; }
+    const t = main + secs;
     const mode = animate && !ctx.powerSaver ? changeMode : "snap";
     [...t].forEach((ch, i) => {
       const slot = slots[i];
@@ -103,7 +111,7 @@ export function mount(root, ctx) {
       slot.glyph = ch;
       const want = cellsOf(ch);
       const key = (c, r) => c * 100 + r;
-      const held = new Map(slot.cubes.filter((q) => !q.dying).map((q) => [key(q.hx - slot.col, q.hy), q]));
+      const held = new Map(slot.cubes.filter((q) => !q.dying).map((q) => [key(q.hx, q.hy), q]));
       const arriving = want.filter(([c, r]) => !held.delete(key(c, r))); // cells already held stay put
       const leaving = [...held.values()];
       if (mode === "fly") {
@@ -112,13 +120,13 @@ export function mount(root, ctx) {
         for (const [c, r] of arriving) {
           let best = -1, bd = Infinity;
           leaving.forEach((q, j) => {
-            const d = (q.hx - slot.col - c) ** 2 + (q.hy - r) ** 2;
+            const d = (q.hx - c) ** 2 + (q.hy - r) ** 2;
             if (d < bd) { bd = d; best = j; }
           });
           if (best < 0) { spawn(slot, c, r, 0); continue; }
           const q = leaving.splice(best, 1)[0];
-          q.x += (q.hx - slot.col - c) * P; q.y += (q.hy - r) * P;
-          q.hx = slot.col + c; q.hy = r; q.fly = true;
+          q.x += (q.hx - c) * slot.p; q.y += (q.hy - r) * slot.p;
+          q.hx = c; q.hy = r; q.fly = true;
           q.va += (Math.random() - 0.5) * 6;
         }
       } else {
@@ -134,21 +142,42 @@ export function mount(root, ctx) {
     cssW = r.width; cssH = r.height; dpr = devicePixelRatio || 1;
     canvas.width = Math.max(1, Math.round(cssW * dpr));
     canvas.height = Math.max(1, Math.round(cssH * dpr));
-    P = Math.max(2, Math.min(cssW / (cols + 0.4), cssH / (GH + 0.4)));
+    P = Math.max(2, Math.min(cssW / (cols + 0.6), cssH / (GH + 0.6)));
     ox = (cssW - cols * P) / 2;
     oy = (cssH - GH * P) / 2;
+    for (const sl of slots) {
+      sl.p = sl.small ? P * SMALL : P;
+      sl.x0 = ox + sl.col * P;
+      sl.y0 = sl.small ? oy + GH * P * (1 - SMALL) : oy; // seconds sit on the main digits' baseline
+    }
+    // Date: top of the side column, two short mono lines, scaled with the digits.
+    const sideX = ox + (mainCols + SIDE_SEP) * P;
+    dateEl.hidden = !showDate || !side;
+    dateEl.style.left = `${sideX}px`;
+    dateEl.style.top = `${oy}px`;
+    dateEl.style.width = `${SIDE_W * P}px`;
+    dateEl.style.fontSize = `${Math.max(13, P * 1.6)}px`;
     // Unlit cells never move: paint them once into an offscreen canvas and blit it per frame
     // (hundreds of rects otherwise, every frame).
     ghostCanvas.width = canvas.width; ghostCanvas.height = canvas.height;
-    const gg = ghostCanvas.getContext("2d"), size = P * (1 - GAP);
+    const gg = ghostCanvas.getContext("2d");
     gg.setTransform(dpr, 0, 0, dpr, 0, 0);
     gg.fillStyle = `rgba(255,255,255,${GHOST})`;
-    for (const [c, r] of ghosts) gg.fillRect(ox + (c + 0.5) * P - size / 2, oy + (r + 0.5) * P - size / 2, size, size);
+    for (const sl of slots) {
+      if (sl.colon || GHOST <= 0) continue;
+      const size = sl.p * (1 - GAP);
+      for (let i = 0; i < GW * GH; i++) {
+        gg.fillRect(sl.x0 + ((i % GW) + 0.5) * sl.p - size / 2, sl.y0 + (((i / GW) | 0) + 0.5) * sl.p - size / 2, size, size);
+      }
+    }
     for (const q of cubes) { q.x = q.y = q.vx = q.vy = 0; }
     draw();
   }
 
   // ------------------------------------------------------------ physics
+  const homeX = (q) => q.slot.x0 + (q.hx + 0.5) * q.slot.p;
+  const homeY = (q) => q.slot.y0 + (q.hy + 0.5) * q.slot.p;
+
   function step(dt) {
     const R = RADIUS * P, push = PUSH * reaction * P;
     let moving = false;
@@ -158,7 +187,7 @@ export function mount(root, ctx) {
       let ax = -k * q.x - c * q.vx, ay = -k * q.y - c * q.vy;
       if (field && push > 0) {
         // A force that balances the spring at `push` px from home right under the cursor.
-        const dx = ox + (q.hx + 0.5) * P - field.x, dy = oy + (q.hy + 0.5) * P - field.y, d = Math.hypot(dx, dy);
+        const dx = homeX(q) - field.x, dy = homeY(q) - field.y, d = Math.hypot(dx, dy);
         if (d < R) { const f = ((1 - d / R) ** 2 * k * push) / Math.max(d, 1); ax += dx * f; ay += dy * f; }
       }
       q.vx += ax * dt; q.vy += ay * dt; q.x += q.vx * dt; q.y += q.vy * dt;
@@ -211,17 +240,16 @@ export function mount(root, ctx) {
   function draw() {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, cssW, cssH);
-    const size = P * (1 - GAP);
-    if (ghosts.length) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ghostCanvas, 0, 0); }
+    if (GHOST > 0) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(ghostCanvas, 0, 0); }
     // Flat 2D cubes, each shaded with a top-to-bottom gradient plus a bevel. Drawn in the cube's own frame
     // (translate + rotate via setTransform) so a tumbling cube is just a rotated square.
     for (const q of cubes) {
-      const s = (size * q.s) / 2;
+      const p = q.slot.p, s = (p * (1 - GAP) * q.s) / 2;
       if (s < 0.15) continue;
-      const cx = ox + (q.hx + 0.5) * P + q.x, cy = oy + (q.hy + 0.5) * P + q.y;
+      const cx = homeX(q) + q.x, cy = homeY(q) + q.y;
       const co = Math.cos(q.a) * dpr, si = Math.sin(q.a) * dpr;
       g.setTransform(co, si, -si, co, cx * dpr, cy * dpr);
-      const heat = glow ? Math.min(1, Math.hypot(q.x, q.y) / (P * 0.9) + Math.hypot(q.vx, q.vy) / (P * 16)) : 0;
+      const heat = glow ? Math.min(1, Math.hypot(q.x, q.y) / (p * 0.9) + Math.hypot(q.vx, q.vy) / (p * 16)) : 0;
       const base = heat > 0.01 ? mix(INK, ACC, heat) : INK;
       const grad = g.createLinearGradient(0, -s, 0, s);
       grad.addColorStop(0, rgb(base));
@@ -250,7 +278,7 @@ export function mount(root, ctx) {
       if (raw > 0) { mvx *= speed / raw; mvy *= speed / raw; }
       const R = RADIUS * P, hard = Math.max(0, speed - 350) / 2500; // only a fast sweep shakes
       for (const q of cubes) {
-        const d = Math.hypot(ox + (q.hx + 0.5) * P + q.x - x, oy + (q.hy + 0.5) * P + q.y - y);
+        const d = Math.hypot(homeX(q) + q.x - x, homeY(q) + q.y - y);
         if (d >= R) continue;
         const f = (1 - d / R) ** 2 * reaction;
         q.fly = false;
@@ -268,7 +296,10 @@ export function mount(root, ctx) {
   canvas.addEventListener("pointerleave", onLeave);
 
   // ------------------------------------------------------------ clock
-  const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const wdFmt = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+  const dmFmt = new Intl.DateTimeFormat(undefined, { day: "2-digit", month: "short" });
+  const [wdEl, dmEl] = dateEl.children;
+  const cap = (str) => str.replace(/\./g, "").replace(/\p{L}+/gu, (w) => w[0].toUpperCase() + w.slice(1));
   function tick(animate = true) {
     clearTimeout(timer);
     // A frame requested over a second ago never ran (page hidden/suspended, rAF paused): settle
@@ -279,8 +310,11 @@ export function mount(root, ctx) {
     const parts = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: seconds ? "2-digit" : undefined })
       .formatToParts(now);
     const get = (type) => parts.find((p) => p.type === type)?.value.padStart(2, "0") ?? "00";
-    setText(`${get("hour")}:${get("minute")}${seconds ? ":" + get("second") : ""}`, animate);
-    dateEl.textContent = dateFmt.format(now); // 12-hour locales: no AM/PM shown (owner's choice)
+    setText(`${get("hour")}:${get("minute")}`, seconds ? get("second") : "", animate);
+    // Short names with a capital first letter ("Tue" / "Dec 08"), even in locales that write them
+    // lowercase; no abbreviation dots. 12-hour locales: no AM/PM (owner's choice).
+    wdEl.textContent = cap(wdFmt.format(now));
+    dmEl.textContent = cap(dmFmt.format(now));
     const delay = seconds
       ? 1000 - now.getMilliseconds() + 5
       : 60000 - now.getSeconds() * 1000 - now.getMilliseconds() + 5;

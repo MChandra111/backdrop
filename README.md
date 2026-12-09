@@ -37,7 +37,8 @@ _Coming soon: the dashboard on both monitors, edit-layout mode, Settings and the
 - **Widget system** — widgets are small ES modules with a JSON manifest, isolated in shadow
   DOM, laid out on a per-monitor grid you can drag and resize in *Edit layout* mode.
 - **Widgets:** clock · screen time, plus productivity widgets:
-  - **Cube clock** — the time in a 5×7 dot matrix drawn with bold 2×2 blocks of small bevelled cubes. The cursor pushes them
+  - **Cube clock** — the time in a 5×7 dot matrix drawn with bold 2×2 blocks of small bevelled cubes, with half-size
+    seconds and a short date in a column beside the minutes. The cursor pushes them
     away, a fast sweep shakes and tumbles them (they glow orange while moving), springs pull
     them home, and on each change the cubes fly to their new places. Animation frames run only
     while cubes move, so it idles at zero.

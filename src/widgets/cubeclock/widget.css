@@ -1,7 +1,10 @@
-/* No panel, like the clock: the cubes sit straight on the background. The canvas takes the space
-   the date line leaves; container units scale the date with the widget. */
-.root { background: none; border: none; padding: 8px; container-type: size; display: flex; flex-direction: column; }
+/* No panel, like the clock: the cubes sit straight on the background. The canvas fills the widget;
+   widget.js positions the date in the side column and sets its font size from the cube pitch. */
+.root { background: none; border: none; padding: 0; }
 .root::before { display: none; }
-canvas { flex: 1; min-height: 0; width: 100%; display: block; }
-.date { text-align: center; font-family: var(--font-ui); color: var(--ink-2); font-size: max(13px, min(9cqh, 4cqw));
-        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-top: 0.2em; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.date { position: absolute; font-family: var(--font-num); font-weight: 500;
+        line-height: 1.1; letter-spacing: 0.02em; white-space: nowrap; pointer-events: none; }
+.date span { display: block; overflow: hidden; text-overflow: clip; }
+.wd { color: var(--ink-3); }
+.dm { color: var(--ink-2); }
