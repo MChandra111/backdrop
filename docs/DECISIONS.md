@@ -74,3 +74,4 @@ One line each: date — decision — why.
 - 2026-12-08 — Cube clock: each seconds tick costs a ~0.35 s animation burst (~2 ms/frame at 10×4), so seconds are a setting; digit-change flights use a stiffer, near-critically damped spring than mouse pushes for that reason.
 - 2026-12-08 — Cube clock settles instantly if a requested animation frame hasn't run for > 1 s (rAF pauses in hidden/suspended pages) so the time never freezes.
 - 2026-12-08 — Cube clock layout: seconds at half size on the main baseline and the date (short weekday over day + month, first letter capitalised in every locale) share a side column, so HH:MM gets the width; unlit cells at 2.5% alpha.
+- 2026-12-08 — Day bar widget removed: the owner works from an office, so fixed daily anchors added little. Backdrop's widgets should help while working on something. Old placements are dropped on the next Settings save (same mechanism as Phase 6b).
