@@ -21,4 +21,5 @@ Still open from before:
   focusing click on the desktop isn't forwarded.
 - Branch history: the fonts commit (0893b0c) has a mangled dashboard.css header, fixed in the next commit.
 
-**Next step:** `/next-phase` → Phase 8 (website limits via a browser extension).
+**Next step:** `/next-phase` → Phase 8 (Reminders + Calendar). Website limits moved to
+"Phase Z" (parked until everything else is done; owner has more phases to add in between).

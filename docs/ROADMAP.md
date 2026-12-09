@@ -99,11 +99,15 @@ The dark Instrument look felt numbing; the owner picked a warm, gently animated 
 - [x] Owner confirms on screen (moods, motion levels, saver freeze, edit mode, widgets, windows); CPU figures not recorded
 - [x] Owner feedback in the phase: Kanban sparkles + wallpaper ripple on "done", Pomodoro tomato instead of digits, cube clock no longer snaps home mid-hover or clips at the edge
 
-## Phase 8 — Websites
+## Phase 8 — Reminders + Calendar
+- [ ] Windows toast reminders
+- [ ] Read-only Google Calendar / Microsoft Graph upcoming-events widget (OAuth, tokens via DPAPI)
+
+<!-- The owner has more phases to add between here and Phase Z. -->
+
+## Phase Z — Websites (PARKED: last, only when the owner says so)
+Deliberately deferred until every other phase is done. `/next-phase` skips it; Claude reminds the
+owner it's waiting now and then (e.g. at the end of a phase) but never starts it on its own.
 - [ ] MV3 extension (Chrome/Edge) reports active-tab domain over localhost WebSocket + shared secret
 - [ ] Domain rules reuse the Phase 5 engine
 - [ ] Extension block page
-
-## Phase 9 — Reminders + Calendar (stretch)
-- [ ] Windows toast reminders
-- [ ] Read-only Google Calendar / Microsoft Graph upcoming-events widget (OAuth, tokens via DPAPI)

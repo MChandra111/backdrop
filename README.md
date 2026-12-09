@@ -74,8 +74,8 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   while a fullscreen app covers the monitor.
 
 ### Planned
-- **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app.
 - **Reminders and a read-only calendar widget.**
+- **Website limits** — a Chrome/Edge MV3 extension reporting the active domain to the app (later).
 
 ---
 
@@ -208,8 +208,8 @@ docs/                     roadmap, decisions log, progress notes
 | — | Break nudge: tray reminder after long stretches, held during fullscreen games | ✅ Done |
 | — | Wrap-up card: "first thing tomorrow" at the end of the workday, shown again next morning | ✅ Done |
 | 7c | Cozy look: Sunroom/Dusk moods (+ Auto), motion levels, animated scene, Nunito, every widget and window restyled | ✅ Done |
-| 8 | Website limits via browser extension | Planned |
-| 9 | Reminders, calendar widget | Planned |
+| 8 | Reminders, calendar widget | Planned |
+| Z | Website limits via browser extension | Later |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 

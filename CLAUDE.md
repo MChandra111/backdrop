@@ -39,6 +39,8 @@ If a build fails: read only the error lines (`dotnet build 2>&1 | Select-String 
 - Session start: read CLAUDE.md + docs/PROGRESS.md ONLY, then files the phase needs.
   Don't explore the whole repo.
 - Plan mode at the start of each phase; wait for OK before building.
+- "Phase Z" (website limits) is PARKED: never start it unprompted; remind the owner it's
+  waiting now and then (e.g. at the end of a phase). The owner will add phases before it.
 - Subagents for isolated research / broad searches; they return conclusions, not dumps.
 - Claude can't see the screen: at each milestone, say exactly what to look for and
   wait for visual confirmation before marking it done.
@@ -59,7 +61,7 @@ If a build fails: read only the error lines (`dotnet build 2>&1 | Select-String 
 - Every non-obvious Win32 call gets a 1–2 line comment saying *why*.
 - No polling loops: use window messages, WinEvent hooks, timers only when unavoidable.
 - Targets: idle CPU < 1%, reasonable memory, no admin, no telemetry, no network calls
-  except those a feature explicitly needs (WebView2 bootstrapper, OAuth in Phase 7).
+  except those a feature explicitly needs (WebView2 bootstrapper, calendar OAuth in Phase 8).
 - All top-level windows: WS_EX_TOOLWINDOW, never WS_EX_APPWINDOW (keep out of alt-tab/taskbar)
   — except the Settings window, which is a normal window while open.
 
