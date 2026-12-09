@@ -37,3 +37,5 @@ Look: style with the design tokens from `src/Backdrop.Host/wwwroot/dashboard.css
 the shadow root — instead of hard-coded colours or fonts. `widget-base.css` already gives `.root` the
 panel and corner mark, `.title` the label style, `button`/`button.primary`, and `.num` (mono, tabular).
 Text no smaller than 13px.
+A widget that only matters at certain times can hide itself between them: toggle `.bare` on `.root`
+and leave it empty (see wrapup/); in "Edit layout" its outline and name still show.

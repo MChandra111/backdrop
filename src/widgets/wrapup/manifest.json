@@ -1,0 +1,14 @@
+{
+  "id": "wrapup",
+  "name": "Wrap-up",
+  "entry": "widget.js",
+  "style": "widget.css",
+  "defaultSize": { "w": 4, "h": 2 },
+  "defaultEnabled": true,
+  "settings": [
+    { "key": "time", "label": "Card appears at", "type": "string", "default": "17:00",
+      "help": "HH:MM. From then until midnight the card asks for tomorrow's first thing (and one tray notification)." },
+    { "key": "weekdaysOnly", "label": "Weekdays only", "type": "boolean", "default": true,
+      "help": "Monday to Friday. Off = every day." }
+  ]
+}

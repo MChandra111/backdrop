@@ -3,7 +3,7 @@
 **An interactive desktop wallpaper for Windows that doubles as a personal dashboard and an app usage limiter.**
 
 Backdrop replaces your static wallpaper with a live web page that renders *behind your desktop
-icons*: a clock, a Kanban board, a Pomodoro timer and your screen time, and it can limit or block apps
+icons*: a clock, a Kanban board, a Pomodoro timer, an end-of-day wrap-up card and your screen time, and it can limit or block apps
 you want to spend less time in. You can click it like a normal page, it stays out of Alt-Tab and the taskbar, and it
 gets out of the way — pausing itself when a fullscreen app or game covers it.
 
@@ -48,6 +48,9 @@ _Coming soon: the dashboard on both monitors, edit-layout mode, Settings and the
   - **Pomodoro** — focus 25 → break 5, a long break 15 after every 4 rounds (all adjustable),
     each phase starting by itself; round dots and "N pomodoros today". Every phase change is a
     tray notification — scheduled on the host as a chain, so it still fires under a fullscreen game.
+  - **Wrap-up** — at 17:00 on weekdays (adjustable) a card asks for "first thing tomorrow", with
+    one tray notification; the next working morning it shows that note until you tick it off.
+    Invisible the rest of the day.
 - **Text input for widgets** — keyboard input never reaches the wallpaper, so widgets ask the host
   for a small input dialog (`ctx.prompt`).
 - **Usage monitor** — per-app foreground time recorded locally to SQLite (executable names only,
@@ -100,7 +103,7 @@ flowchart LR
 
     subgraph Page["WebView2 page (per monitor)"]
         Dash["dashboard.js<br/>grid · edit layout"]
-        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · cube clock · kanban ·<br/>pomodoro · screen time"]
+        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · cube clock · kanban ·<br/>pomodoro · wrap-up · screen time"]
     end
 
     Watch -- events --> Ctx
@@ -174,7 +177,7 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   Widgets.cs              manifest loader, layout model
   wwwroot/                dashboard page (grid, edit mode); design tokens in dashboard.css,
                           shared widget chrome in widget-base.css, bundled fonts in fonts/
-src/widgets/              clock, cubeclock, kanban, timer (Pomodoro), screentime
+src/widgets/              clock, cubeclock, kanban, timer (Pomodoro), wrapup, screentime
 docs/                     roadmap, decisions log, progress notes
 ```
 
@@ -195,6 +198,7 @@ docs/                     roadmap, decisions log, progress notes
 | 7b | Cube clock: dot-matrix digits of cubes that react to the mouse (spring physics) | ✅ Done |
 | — | Day bar widget removed (owner works from an office; it didn't help) | ✅ Done |
 | — | Break nudge: tray reminder after long stretches, held during fullscreen games | ✅ Done |
+| — | Wrap-up card: "first thing tomorrow" at the end of the workday, shown again next morning | ✅ Done |
 | 8 | Website limits via browser extension | Planned |
 | 9 | Reminders, calendar widget | Planned |
 
