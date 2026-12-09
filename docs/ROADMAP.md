@@ -122,6 +122,15 @@ Folders at the top left of the wallpaper that open folders in File Explorer.
 - [x] Desktop icons: kept, may overlap the tiles (owner's call)
 - [x] Owner confirms on screen (unplugged-drive grey-out not separately watched)
 
+## Phase 10 — Kanban done: lighter ripple + chime
+Owner feedback: the "done" effect is nice but a little in-your-face; add a pretty chime.
+- [ ] Lighter wallpaper ripple (fewer/fainter rings, shorter reach); owner picks between 2 variants on screen
+- [ ] `ctx.chime()`: a short soft bell synthesised with Web Audio (no audio file, no network)
+- [ ] Kanban plays it when a card moves to Done; never while the page is paused for fullscreen
+- [ ] Settings → Look: "Sounds" toggle (default on) + volume
+- [ ] Widget guide, README, DECISIONS, PROGRESS updated
+- [ ] Owner hears the chime and confirms the lighter ripple on the real desktop
+
 <!-- The owner has more phases to add between here and Phase Z. -->
 
 ## Phase Z — Websites (PARKED: last, only when the owner says so)
