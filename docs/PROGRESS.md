@@ -3,23 +3,25 @@
 ## Current state
 _Overwritten every session. Keep it short._
 
-**Phase 7c (cozy look) done and merged; confirmed on screen by the owner.**
-- Moods Sunroom / Dusk / Auto and motion Still / Gentle / Lively in Settings → Look
-  (`config.json` "appearance"; Auto times 07:00 / 19:00, JSON-only). `Look.cs` resolves Auto.
-- Scene (sun, clouds, hills, motes/fireflies) behind the grid; tokens per mood in `dashboard.css`;
-  Nunito bundled. All widgets and WinForms windows restyled (`Theme.cs` palettes, pill buttons).
-- Owner tweaks in the phase: Kanban "done" sparkles + wallpaper ripple (`ctx.ripple`), Pomodoro shows
-  a hopping tomato instead of digits, cube clock overhangs its widget and no longer snaps home
-  every second during a long hover (fixed `rafAt`).
-- Idle CPU at Still and Gentle: not recorded (measurement was stopped). Measure once in Task Manager
-  (`dotnet build-server shutdown` first) and note it here.
+**Phase 8 (Windows toasts) done; test toast confirmed on screen by the owner.**
+- Scope cut by the owner: toasts only. No reminders widget; calendar widget dropped for now
+  (noted in ROADMAP, no unchecked boxes, so `/next-phase` won't pick it).
+- `Notifier.cs`: every notification (Pomodoro/wrap-up alarms, break nudge, app-limit warnings,
+  hotkey warning) is a WinRT toast; reminder-type ones stay until dismissed. Tray balloon only if
+  Windows says toasts are off or Show throws (logged with HRESULT).
+- Identity: `Start Menu\Programs\Backdrop.lnk` with the AppUserModelID, rewritten each start. The
+  registry-only AUMID was tried first and fails on Win10 22H2 (see DECISIONS); its key is removed.
+- Settings → Breaks → "Send a test notification".
+- Not separately watched: a Pomodoro phase-end toast (same code path as the test toast) — this was
+  the old "Pomodoro notification not seen" bug; confirm next time a phase runs out.
+- Idle CPU at Still / Gentle (Phase 7c) still not recorded.
 
 Still open from before:
-- Pomodoro notification not yet verified by letting a phase run out (log "Alarm 'timer-…' fired").
-- `usage.db` "database disk image is malformed" seen again on 2026-12-08 (rename the file to reset).
+- `usage.db` "database disk image is malformed" (seen again 2026-12-08, also in this session's log;
+  rename the file to reset). Worth a small fix-up: detect it on open and start a fresh DB.
 - Wrap-up morning view not yet seen on screen. HH:mm pickers in Settings stay light; the first
   focusing click on the desktop isn't forwarded.
 - Branch history: the fonts commit (0893b0c) has a mangled dashboard.css header, fixed in the next commit.
 
-**Next step:** `/next-phase` → Phase 8 (Reminders + Calendar). Website limits moved to
-"Phase Z" (parked until everything else is done; owner has more phases to add in between).
+**Next step:** the owner adds the next phase(s) to ROADMAP.md, then `/next-phase`. Only Phase Z
+(website limits, parked) has unchecked items right now.
