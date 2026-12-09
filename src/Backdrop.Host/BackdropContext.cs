@@ -41,6 +41,7 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly UsageStore _usageStore;
     private readonly UsageTracker _tracker;
     private readonly Enforcer _enforcer;
+    private readonly BreakNudge _breakNudge;
     private readonly ToolStripMenuItem _pauseItem;
     private PauseBlockingForm? _pauseForm;
     private PromptForm? _prompt; // at most one widget text prompt at a time
@@ -139,6 +140,9 @@ internal sealed class BackdropContext : ApplicationContext
         _foreground.WindowChanged += (_, _) => OnForegroundWindowChanged();
         _messages.SessionLockChanged += (_, locked) => _tracker.SetLocked(locked);
         _messages.SuspendChanged += (_, suspended) => _tracker.SetSuspended(suspended);
+        _breakNudge = new BreakNudge(_config.Breaks, _tracker.Away, ForegroundIsTrueFullscreen,
+            text => _tray.ShowBalloonTip(10000, "Backdrop", text, ToolTipIcon.Info));
+        _tracker.AwayChanged += (_, at) => _breakNudge.SetAway(_tracker.Away, at);
         OnForegroundWindowChanged();
 
         StartAttach();
@@ -301,6 +305,8 @@ internal sealed class BackdropContext : ApplicationContext
         {
             w.SetPaused(state.FullscreenMonitor == w.Monitor.Bounds);
         }
+
+        _breakNudge.OnForegroundChanged(); // a held break nudge is shown once fullscreen ends
     }
 
     /// <summary>Feeds the usage tracker. The desktop and our own windows (Settings, the block
@@ -317,6 +323,7 @@ internal sealed class BackdropContext : ApplicationContext
         }
 
         _tracker.SetForeground(app);
+        _breakNudge.OnForegroundChanged(); // leaving an exclusive-fullscreen game shows up here
         _enforcer.SetForeground(app, hwnd, own);
         if (desktop)
         {
@@ -706,6 +713,8 @@ internal sealed class BackdropContext : ApplicationContext
     {
         _config.Monitors = result.Monitors;
         _config.Rules = result.Rules;
+        _config.Breaks = result.Breaks;
+        _breakNudge.Reconfigure(result.Breaks);
         Log.Info($"Usage rules: {result.Rules.Count}.");
         _enforcer.Evaluate(); // a new rule may apply to the app in front right now
         foreach (var (monitorId, choices) in result.Widgets)
@@ -767,6 +776,7 @@ internal sealed class BackdropContext : ApplicationContext
         _pauseForm?.Close();
         _prompt?.Close();
         _enforcer.Dispose();
+        _breakNudge.Dispose();
         foreach (var id in _alarms.Keys.ToList())
         {
             CancelAlarms(id);

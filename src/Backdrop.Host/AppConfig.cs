@@ -18,6 +18,30 @@ internal sealed class MonitorSelection
     public List<string> Selected { get; set; } = [];
 }
 
+/// <summary>Break nudge (BreakNudge.cs), edited in Settings → Breaks.</summary>
+internal sealed class BreakSettings
+{
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>First nudge after this many minutes at the screen without a break.</summary>
+    public int AfterMinutes { get; set; } = 90;
+
+    /// <summary>Then one more every this many minutes while the stretch goes on.</summary>
+    public int RepeatMinutes { get; set; } = 30;
+
+    /// <summary>An absence (locked, asleep, no input) at least this long counts as a break.</summary>
+    public int AwayMinutes { get; set; } = 5;
+
+    /// <summary>Hand-edited JSON can hold anything; keep every value in a sane range.</summary>
+    public BreakSettings Normalized() => new()
+    {
+        Enabled = Enabled,
+        AfterMinutes = Math.Clamp(AfterMinutes, 1, 480),
+        RepeatMinutes = Math.Clamp(RepeatMinutes, 1, 240),
+        AwayMinutes = Math.Clamp(AwayMinutes, 1, 60),
+    };
+}
+
 internal sealed class AppConfig
 {
     public int Version { get; set; } = 1;
@@ -33,6 +57,9 @@ internal sealed class AppConfig
 
     /// <summary>Per-app usage rules (Phase 5), edited in Settings → Usage limits.</summary>
     public List<UsageRule> Rules { get; set; } = [];
+
+    /// <summary>"Take a break" nudges after long stretches at the screen.</summary>
+    public BreakSettings Breaks { get; set; } = new();
 
     /// <summary>Saved layout for a monitor, or null.</summary>
     public MonitorLayout? FindLayout(string monitorId) =>
@@ -84,6 +111,7 @@ internal static class ConfigStore
             // case-insensitively everywhere else.
             config.Layouts = new Dictionary<string, MonitorLayout>(config.Layouts ?? [], StringComparer.OrdinalIgnoreCase);
             config.Rules ??= [];
+            config.Breaks = (config.Breaks ?? new BreakSettings()).Normalized();
             return config;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
