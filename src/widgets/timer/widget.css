@@ -2,7 +2,7 @@
 .root { display: flex; align-items: center; gap: 18px; --phase: var(--accent); }
 .root.break { --phase: var(--break); }
 
-/* Ring + disc on the left; a tomato inside (the time on hover). Sized from the widget height so it fits 2 rows. */
+/* Ring + disc on the left; a tomato inside. Sized from the widget height so it fits 2 rows. */
 .dial { position: relative; height: 100%; aspect-ratio: 1; max-height: 170px; flex: none; }
 .dial svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .track { fill: none; stroke: var(--rail); stroke-width: 10; }
@@ -14,13 +14,9 @@
 .root.idle .ring { stroke: color-mix(in srgb, var(--phase) 45%, transparent); filter: none; }
 
 .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-/* No ticking digits by default (owner: a visible countdown doesn't help): the ring shows how much
-   is left and a tomato sits in the middle. Hovering the dial swaps the tomato for the time. */
+/* No digits and no caption (owner: a visible countdown doesn't help): the ring shows how much
+   is left and a tomato sits in the middle. */
 .tomato { font: 44px/1 "Segoe UI Emoji", sans-serif; transform-origin: 50% 90%; }
-.display { display: none; font: 800 28px var(--font-num); font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--ink-1); }
-.dial:hover .tomato { display: none; }
-.dial:hover .display { display: block; }
-.caption { margin-top: 4px; font: 600 14px var(--font-ui); color: var(--ink-2); }
 
 /* Running: the tomato hops from side to side (slower, a lazy sway on breaks). Transform only;
    frozen at Still and under battery saver like every ambient animation. */
