@@ -124,12 +124,16 @@ Folders at the top left of the wallpaper that open folders in File Explorer.
 
 ## Phase 10 — Kanban done: lighter ripple + chime
 Owner feedback: the "done" effect is nice but a little in-your-face; add a pretty chime.
-- [ ] Lighter wallpaper ripple (fewer/fainter rings, shorter reach); owner picks between 2 variants on screen
-- [ ] `ctx.chime()`: a short soft bell synthesised with Web Audio (no audio file, no network)
-- [ ] Kanban plays it when a card moves to Done; never while the page is paused for fullscreen
-- [ ] Settings → Look: "Sounds" toggle (default on) + volume
-- [ ] Widget guide, README, DECISIONS, PROGRESS updated
-- [ ] Owner hears the chime and confirms the lighter ripple on the real desktop
+- [x] Lighter wallpaper ripple: 2 rings (was 3), half the opacity, 45% of the screen diagonal, 1.8 s ("Soft")
+- [x] Owner's additions mid-phase: a grander "done" chord, plus distinct cues for Pomodoro focus end,
+      break end and the break reminder (pensive), audible under a fullscreen game
+- [x] Sounds synthesised in C# into in-memory WAVs and played by the host (SoundPlayer); first built
+      with Web Audio in the page, moved to the host because a suspended page can't play under a game
+- [x] `ctx.chime()` (page → host "sound"); alarm entries take an optional `sound`; matching toasts go silent
+- [x] Break reminder under fullscreen: tone plays when due and every repeat; toast still waits for fullscreen to end
+- [x] Settings → Look → Sounds: toggle (default on), volume, a Listen button per cue
+- [x] Widget guide, README, DECISIONS, PROGRESS updated
+- [x] Owner confirms on screen and by ear (break tone inside a real fullscreen game not separately tried)
 
 <!-- The owner has more phases to add between here and Phase Z. -->
 

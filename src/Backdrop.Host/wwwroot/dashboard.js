@@ -79,13 +79,9 @@ function requestFolders() {
 /** True when one-shot decorative effects may play (not at Still, not under battery saver). */
 const effectsOn = () => state.motion !== "still" && !state.powerSaver;
 
-// Ripple variants (Phase 10: the original 3 full-screen rings felt in-your-face).
-// reach = fraction of the screen diagonal the ring grows to; peak = its starting opacity.
-const RIPPLES = {
-  soft:    { rings: 2, gap: 0.35, reach: 0.45, peak: 0.5,  secs: 1.8, cls: "ripple" },
-  whisper: { rings: 1, gap: 0,    reach: 0.30, peak: 0.35, secs: 1.5, cls: "ripple thin" },
-};
-const RIPPLE_STYLE = RIPPLES.soft;
+// Ripple shape (Phase 10: the original 3 full-screen rings felt in-your-face). reach = fraction of
+// the screen diagonal the rings grow to; peak = their starting opacity.
+const RIPPLE = { rings: 2, gap: 0.35, reach: 0.45, peak: 0.5, secs: 1.8 };
 
 /**
  * A soft water ripple from page point (x, y): rings that grow and fade. Small elements scaled
@@ -96,11 +92,11 @@ function ripple(x, y) {
   if (!effectsOn() || !Number.isFinite(x) || !Number.isFinite(y)) return;
   const fx = document.getElementById("fx");
   const SIZE = 240; // CSS px before scaling
-  const v = RIPPLE_STYLE;
+  const v = RIPPLE;
   const reach = v.reach * Math.hypot(innerWidth, innerHeight);
   for (let i = 0; i < v.rings; i++) {
     const ring = document.createElement("div");
-    ring.className = v.cls;
+    ring.className = "ripple";
     ring.style.left = `${x - SIZE / 2}px`;
     ring.style.top = `${y - SIZE / 2}px`;
     ring.style.setProperty("--to", ((2 * reach) / SIZE).toFixed(2));

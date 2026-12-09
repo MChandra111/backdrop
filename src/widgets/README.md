@@ -26,14 +26,16 @@ manifest.json:
 
 `ctx` (see `makeContext` in dashboard.js): `instanceId`, `settings` (defaults merged with the user's
 values from Settings), `powerSaver` + `onPowerChange(fn)`, `storage.get/set` (per-instance, persisted
-in WebView2 localStorage), `setAlarm(epochMs | null, text)` or `setAlarm([{at, text}, …])` (tray notifications from the host, ≤ 32 per
-instance; each call replaces the instance's alarms — see timer/ for a chain of phase ends),
+in WebView2 localStorage), `setAlarm(epochMs | null, text)` or `setAlarm([{at, text, sound?}, …])` (tray notifications from the host, ≤ 32 per
+instance; each call replaces the instance's alarms; optional `sound` "focus-end" | "break-end" plays a
+host cue with it — see timer/ for a chain of phase ends),
 `onUsage(fn)` + `requestUsage()` (today's per-app foreground time from the host; see screentime/),
 `prompt(title, placeholder) → Promise<string | null>` (a one-line text input dialog shown by the
 host — the only way to get typed text, see kanban/; null when cancelled or empty, ≤ 200 chars),
 `mood` ("sunroom" | "dusk") + `motion` ("still" | "gentle" | "lively") + `onLookChange(fn)` (only for
 colours drawn in code, e.g. cubeclock's canvas — CSS tokens switch by themselves), 
-`ripple(x, y)` (a one-shot ripple across the wallpaper from a page point; skipped at Still / saver), and
+`ripple(x, y)` (a one-shot ripple around a page point; skipped at Still / saver), `chime()` (the
+"done" sound, played by the host if Settings → Look → Sounds is on; at every motion level), and
 `onFolders(fn)` + `requestFolders()` + `openFolder(slot)` (the folder tiles' slots from Settings → Folders:
 `[{slot, name, set, available}]`; paths never reach the page — see folder-shared/).
 

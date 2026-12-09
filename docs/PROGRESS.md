@@ -3,15 +3,14 @@
 ## Current state
 _Overwritten every session. Keep it short._
 
-**Phase 9 (folder shortcuts) done; owner confirmed the tiles on screen.**
-- Revised mid-phase on owner feedback: not one list widget but fixed 1×1 tiles `folder-1…5`, each
-  movable on its own, no card (icon fills the cell, name below). Shared code in `src/widgets/folder-shared/`.
-- Live: Photos (camera), Music (music note), Work (`</>`) on Display 1. folder-4/5 are in the build
-  but `"hidden": true` in their manifests — flip to false (and add an icon.svg) when needed.
-- Config `folders`: exactly 5 slots {name, path}, same on every monitor; Settings → Folders sets
-  them. Page sends `folder-open {slot}`; host checks reachability (1.5 s timeout) and starts explorer.exe.
-- Not separately watched: the unplugged-drive grey-out and re-check; Display 2 tiles (not wanted yet).
-- Desktop icons left alone; they may overlap the tiles (owner's call).
+**Phase 10 (Kanban done: lighter ripple + sounds) done; owner confirmed by eye and ear.**
+- Ripple: 2 rings, peak opacity 0.5, reach 45% of the screen diagonal, 1.8 s (`RIPPLE` in dashboard.js).
+- `Sounds.cs`: four cues synthesised into in-memory WAVs and played by the host (SoundPlayer):
+  Done (rising arpeggio + chord), FocusEnd (calm falling fifth), BreakEnd (rising call), Break (pensive).
+  Kanban → `ctx.chime()` → page message `sound {cue:"done"}`; Pomodoro alarm entries carry `sound`.
+- Settings → Look → Sounds: on/off, volume, Listen buttons. Toasts with a cue are silent.
+- Break nudge under fullscreen: tone when due + each repeat; toast waits for fullscreen to end.
+- Not separately tried: the break tone and Pomodoro cues inside a real fullscreen game.
 
 Still open from before:
 - `usage.db` "database disk image is malformed" (seen again on every start this session); rename the
@@ -20,8 +19,4 @@ Still open from before:
 - Wrap-up morning view not yet seen on screen. HH:mm pickers in Settings stay light; the first
   focusing click on the desktop isn't forwarded.
 
-Owner ideas raised at the end of Phase 9: make the Kanban "done" ripple lighter, and play a chime
-with it (audio is possible: WebView2 page audio or a host-played sound).
-
-**Next step:** owner adds the next phase to ROADMAP.md (e.g. the Kanban chime), then `/clear` →
-`/next-phase`. Phase Z (website limits) is still parked.
+**Next step:** owner adds the next phase to ROADMAP.md, then `/clear` → `/next-phase`. Phase Z (website limits) is still parked.
