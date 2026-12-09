@@ -2,11 +2,8 @@
 .root { display: flex; align-items: center; gap: 18px; --phase: var(--accent); }
 .root.break { --phase: var(--break); }
 
-/* Ring + disc on the left; digits inside. Sized from the widget height so it fits 2 rows. */
+/* Ring + disc on the left; a tomato inside (the time on hover). Sized from the widget height so it fits 2 rows. */
 .dial { position: relative; height: 100%; aspect-ratio: 1; max-height: 170px; flex: none; }
-/* While running the dial breathes slowly (Gentle/Lively; frozen at Still and under battery saver). */
-.root.running .dial { animation: breathe 5s ease-in-out infinite; animation-play-state: var(--ambient-state); }
-@keyframes breathe { 50% { transform: scale(1.03); } }
 .dial svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .track { fill: none; stroke: var(--rail); stroke-width: 10; }
 .ring { fill: none; stroke: var(--phase); stroke-width: 10; stroke-linecap: round;
@@ -17,14 +14,32 @@
 .root.idle .ring { stroke: color-mix(in srgb, var(--phase) 45%, transparent); filter: none; }
 
 .center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-.display { font: 800 28px var(--font-num); font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--ink-1); }
-.caption { font: 600 14px var(--font-ui); color: var(--ink-2); }
+/* No ticking digits by default (owner: a visible countdown doesn't help): the ring shows how much
+   is left and a tomato sits in the middle. Hovering the dial swaps the tomato for the time. */
+.tomato { font: 44px/1 "Segoe UI Emoji", sans-serif; transform-origin: 50% 90%; }
+.display { display: none; font: 800 28px var(--font-num); font-variant-numeric: tabular-nums; line-height: 1.1; color: var(--ink-1); }
+.dial:hover .tomato { display: none; }
+.dial:hover .display { display: block; }
+.caption { margin-top: 4px; font: 600 14px var(--font-ui); color: var(--ink-2); }
+
+/* Running: the tomato hops from side to side (slower, a lazy sway on breaks). Transform only;
+   frozen at Still and under battery saver like every ambient animation. */
+.root.running .tomato { animation: hop 1.6s ease-in-out infinite; animation-play-state: var(--ambient-state); }
+.root.running.break .tomato { animation: sway 4s ease-in-out infinite; animation-play-state: var(--ambient-state); }
+@keyframes hop {
+  0%, 100% { transform: translateX(-7px) rotate(-8deg); }
+  25% { transform: translate(0, -9px) rotate(0deg); }
+  50% { transform: translateX(7px) rotate(8deg); }
+  75% { transform: translate(0, -9px) rotate(0deg); }
+}
+@keyframes sway { 50% { transform: rotate(6deg); } 0%, 100% { transform: rotate(-6deg); } }
 
 .side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 .side .title { margin-bottom: 0; }
-.dots { display: flex; gap: 7px; }
-.dot { width: 13px; height: 13px; border-radius: 50%; background: var(--rail); box-sizing: border-box; }
-.dot.done { background: var(--accent-2); }
-.dot.current { background: none; border: 2px solid var(--accent-2); }
+.dots { display: flex; gap: 6px; }
+/* One tomato per focus round: grey until earned, the current one half-ripe. */
+.dot { font: 20px/1 "Segoe UI Emoji", sans-serif; opacity: 0.3; filter: grayscale(1); }
+.dot.done { opacity: 1; filter: none; }
+.dot.current { opacity: 0.7; filter: grayscale(0.4); }
 .today { font-size: 14px; color: var(--ink-2); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; }

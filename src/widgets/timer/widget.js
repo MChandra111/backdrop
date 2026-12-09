@@ -33,7 +33,7 @@ export function mount(root, ctx) {
         <circle class="ring" cx="60" cy="60" r="${RING_R}" transform="rotate(-90 60 60)"
                 stroke-dasharray="${RING_C}"></circle>
       </svg>
-      <div class="center"><div class="display num"></div><div class="caption"></div></div>
+      <div class="center"><div class="tomato" aria-hidden="true">🍅</div><div class="display num"></div><div class="caption"></div></div>
     </div>
     <div class="side">
       <div class="title">Pomodoro</div>
@@ -215,6 +215,7 @@ export function mount(root, ctx) {
     for (let r = 0; r < rounds; r++) {
       const d = document.createElement("span");
       d.className = r < done ? "dot done" : r === current ? "dot current" : "dot";
+      d.textContent = "🍅";
       dots.append(d);
     }
     dots.title = `${done} of ${rounds} before the long break`;
