@@ -1,0 +1,87 @@
+// Sky: from 18:00 to 23:00 a clear yes/no for a stargazing trip tonight; the rest of the day a
+// placeholder for the weather display (to be designed). The host does all the work (forecast, moon,
+// choice of spot, when to switch: StargazingService.cs) and posts a ready answer; this only draws it.
+// No timers here: the host pushes on every change and whenever the desktop comes to the front.
+
+const ISSUES = {
+  closed: () => "The spot closes too early",
+  rain: () => "Rain expected",
+  cloud: (d) => `${d.cloud}% cloud`,
+  haze: () => "Fog or haze",
+  moon: (d) => `Bright moon (${d.moonLit}%) ${d.moonSets ? `until ${clock(d.moonSets)}` : "all night"}`,
+  wind: () => "Very windy",
+  daylight: () => "Not fully dark in time",
+};
+
+const PLAIN = {
+  "no-home": ["Where is home?", "Set it in Settings → Stargazing to get tonight's answer."],
+  "no-spot": ["No spot in reach tonight", "Raise the longest drive in Settings → Stargazing."],
+  loading: ["Checking the sky…", ""],
+  offline: ["Couldn't get the forecast", "Trying again soon."],
+};
+
+export function mount(root, ctx) {
+  ctx.onSky((data) => {
+    root.replaceChildren(...(data.mode === "evening" ? evening(data) : weather()));
+  });
+  root.append(...weather()); // until the host answers
+  ctx.requestSky();
+}
+
+/** Placeholder only: the real weather display is a later phase. */
+function weather() {
+  return [el("div", "title", "Weather"), el("div", "sub", "Coming later. Stargazing shows here from 6 PM.")];
+}
+
+function evening(d) {
+  const title = el("div", "title", "Stargazing tonight");
+  if (d.preview) title.append(el("span", "chip", "Preview"));
+  if (PLAIN[d.status]) {
+    const [head, text] = PLAIN[d.status];
+    return [title, el("div", "verdict", head), el("div", "sub", text)];
+  }
+
+  if (d.status === "no") {
+    const reasons = d.issues.map((i) => ISSUES[i]?.(d)).filter(Boolean);
+    return [title, el("div", "verdict no", "Not tonight"), el("div", "spot", reasons.slice(0, 2).join(" · ")), foot(d)];
+  }
+
+  const about = d.estimated ? "about " : "";
+  const facts = el("div", "facts");
+  facts.append(
+    fact("Drive there", about + duration(d.driveMinutes)),
+    fact(`Round trip, ${d.gazeMinutes} min of stars`, about + duration(d.roundTripMinutes)),
+    fact(d.leaveNow ? `Leave now (${clock(d.leaveAt)}), home by` : `Leave at ${clock(d.leaveAt)}, home by`, clock(d.homeAt)),
+  );
+  return [title, el("div", "verdict yes", d.leaveNow ? "Yes, go tonight" : `Yes, leave at ${clock(d.leaveAt)}`),
+    el("div", "spot", d.spot), facts, foot(d)];
+}
+
+/** Cloud, moon and the forecast's own time: an older forecast shows as what it is. */
+function foot(d) {
+  const moon = d.moonUp ? `moon ${d.moonLit}% lit` : "no moon";
+  const cloud = d.cloud == null ? "" : `${d.cloud}% cloud · `;
+  return el("div", "foot", `${cloud}${moon} · Open-Meteo, ${clock(d.forecastAt)}`);
+}
+
+function fact(label, value) {
+  const row = el("div", "fact");
+  row.append(el("span", "label", label), el("span", "num", value));
+  return row;
+}
+
+function duration(minutes) {
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  return h ? `${h} h ${String(m).padStart(2, "0")}` : `${m} min`;
+}
+
+function clock(ms) {
+  return new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}

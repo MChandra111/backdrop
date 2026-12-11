@@ -37,7 +37,8 @@ colours drawn in code, e.g. cubeclock's canvas — CSS tokens switch by themselv
 `ripple(x, y)` (a one-shot ripple around a page point; skipped at Still / saver), `chime()` (the
 "done" sound, played by the host if Settings → Look → Sounds is on; at every motion level), and
 `onFolders(fn)` + `requestFolders()` + `openFolder(slot)` (the folder tiles' slots from Settings → Folders:
-`[{slot, name, set, available}]`; paths never reach the page — see folder-shared/).
+`[{slot, name, set, available}]`; paths never reach the page — see folder-shared/), and
+`onSky(fn)` + `requestSky()` (the host's finished stargazing answer or `{mode: "weather"}` — see sky/).
 
 Rules: plain JS, no build step; no network; keep idle CPU at zero (timers only while something
 changes, coarser when `ctx.powerSaver`). Keyboard input is not forwarded to the wallpaper — mouse only.

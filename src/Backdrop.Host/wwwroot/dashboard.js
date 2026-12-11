@@ -2,8 +2,8 @@
 // exporting mount(root, ctx)) into its own shadow root, positions it on a grid, and lets the user
 // move/resize widgets in "Edit layout" mode. No framework, no build step.
 //
-// Host → page messages: monitor, power, look, pong, layout, usage, prompt-result, folders.
-// Page → host: ping, layout-save, alarm, sound, usage-request, prompt, folders-request, folder-open.
+// Host → page messages: monitor, power, look, pong, layout, usage, prompt-result, folders, sky.
+// Page → host: ping, layout-save, alarm, sound, usage-request, prompt, folders-request, folder-open, sky-request.
 
 const webview = window.chrome?.webview;
 const gridEl = document.getElementById("grid");
@@ -211,6 +211,10 @@ function makeContext(spec, entry) {
      *  requestFolders(), when the desktop comes to the front and after Settings is saved. */
     onFolders(fn) { entry.folderListeners.add(fn); },
     requestFolders,
+    /** Called with the host's {mode, status, …} (StargazingService.Payload) after requestSky(), on each
+     *  hourly evening update and when the desktop comes to the front. */
+    onSky(fn) { entry.skyListeners.add(fn); },
+    requestSky() { send({ type: "sky-request" }); },
     /** Open folder slot 1…5 in File Explorer (the host keeps the paths). */
     openFolder(slot) { send({ type: "folder-open", slot: Number(slot) }); },
   };
@@ -240,7 +244,7 @@ async function mountWidget(spec) {
   el.append(content, overlay);
   gridEl.append(el);
 
-  const entry = { spec, el, instance: null, settingsJson: JSON.stringify(spec.settings), powerListeners: new Set(), usageListeners: new Set(), lookListeners: new Set(), folderListeners: new Set() };
+  const entry = { spec, el, instance: null, settingsJson: JSON.stringify(spec.settings), powerListeners: new Set(), usageListeners: new Set(), lookListeners: new Set(), folderListeners: new Set(), skyListeners: new Set() };
   state.widgets.set(spec.instanceId, entry);
   place(el, spec);
 
@@ -406,6 +410,13 @@ webview?.addEventListener("message", (e) => {
     case "usage":
       for (const w of state.widgets.values()) {
         for (const fn of w.usageListeners) {
+          try { fn(msg); } catch (err) { console.error(err); }
+        }
+      }
+      break;
+    case "sky":
+      for (const w of state.widgets.values()) {
+        for (const fn of w.skyListeners) {
           try { fn(msg); } catch (err) { console.error(err); }
         }
       }
