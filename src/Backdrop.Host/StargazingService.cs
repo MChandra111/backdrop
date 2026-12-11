@@ -318,6 +318,7 @@ internal sealed class StargazingService : IDisposable
         leaveNow = trip.Leave == now,
         leaveAt = trip.Leave.ToUnixTimeMilliseconds(),
         homeAt = trip.Home.ToUnixTimeMilliseconds(),
+        homeBy = Stargazing.HomeBy(trip.Leave).ToUnixTimeMilliseconds(),
         cloud = trip.Cloud is { } c ? Math.Round(c) : (double?)null,
         moonLit = Math.Round(trip.MoonLit * 100),
         moonUp = trip.MoonUp,

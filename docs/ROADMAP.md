@@ -139,7 +139,8 @@ Owner feedback: the "done" effect is nice but a little in-your-face; add a prett
 A clear yes/no for a stargazing trip, 18:00–23:00; a weather placeholder the rest of the day.
 - [x] Sun, moon and full darkness computed locally (`SkyMath.cs`, checked against US Naval Observatory times)
 - [x] Good-night rules and choice of spot as plain functions (`Stargazing.cs`): nearest good spot, unless a
-      clearly darker one costs ≤ 20 more minutes each way; closing times; longest drive per weeknight / weekend
+      clearly darker one costs ≤ 20 more minutes each way; closing times; longest drive per weeknight / weekend;
+      back home by 00:15 at the latest (owner's request)
 - [x] Forecast at 18, 19, 20, 21, 22:00 from Open-Meteo (spots only), one one-shot timer, two retries,
       nothing older than 2 hours shown
 - [x] Drive times looked up once from OpenStreetMap's OSRM server and kept in config.json; estimate as fallback

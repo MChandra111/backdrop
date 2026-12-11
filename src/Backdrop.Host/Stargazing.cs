@@ -20,6 +20,7 @@ internal enum Issue
 {
     NoForecast,
     Closed,
+    HomeLate,
     Rain,
     Cloud,
     Haze,
@@ -45,6 +46,9 @@ internal static class Stargazing
     public const int GazeMinutes = 30;
     public const double MinDarkness = 20.7;          // brighter spots are never suggested
 
+    // Fine steps: in June the time between "dark on arrival" and "home by 00:15" is only minutes long.
+    private const int DepartureStep = 5;
+
     private const double MaxCloud = 25;              // %
     private const double MaxMoonLit = 0.25;          // a thin crescent doesn't hurt
     private const double MinVisibility = 10_000;     // metres; below = haze or fog
@@ -55,6 +59,11 @@ internal static class Stargazing
 
     /// <summary>The last departure suggested ahead of time (later ones only if it is already later).</summary>
     private static readonly TimeSpan s_lastDeparture = new(22, 0, 0);
+
+    /// <summary>Back home by 00:15 the night we set out, whatever the spot. Trips that take longer drop
+    /// out, so the choice falls to the next nearest spot that makes it.</summary>
+    public static DateTimeOffset HomeBy(DateTimeOffset leave) =>
+        new DateTimeOffset(leave.Date, leave.Offset).AddDays(1).AddMinutes(15);
 
     /// <summary>The public spots shipped with the app (stargazing-spots.json, embedded).</summary>
     public static IReadOnlyList<StarSpot> PublicSpots { get; } = LoadPublicSpots();
@@ -73,7 +82,7 @@ internal static class Stargazing
     }
 
     /// <summary>
-    /// The trip to suggest: the earliest departure from now on (then every half hour up to 22:00) with
+    /// The trip to suggest: the earliest departure from now on (then every 5 minutes up to 22:00) with
     /// a good spot. If there is none, the closest miss, whose Issues say why. Null = nowhere to go.
     /// </summary>
     public static Trip? Best(IReadOnlyList<Reachable> spots, IReadOnlyDictionary<string, IReadOnlyList<SkyHour>> forecasts,
@@ -110,8 +119,8 @@ internal static class Stargazing
     {
         yield return now;
         var day = new DateTimeOffset(now.Date, now.Offset);
-        for (var t = TimeSpan.FromMinutes((Math.Floor(now.TimeOfDay.TotalMinutes / 30) + 1) * 30); t <= s_lastDeparture;
-             t += TimeSpan.FromMinutes(30))
+        for (var t = TimeSpan.FromMinutes((Math.Floor(now.TimeOfDay.TotalMinutes / DepartureStep) + 1) * DepartureStep); t <= s_lastDeparture;
+             t += TimeSpan.FromMinutes(DepartureStep))
         {
             yield return day + t;
         }
@@ -172,6 +181,11 @@ internal static class Stargazing
         if (spot.Closes is { } closes && leaveSpot > new DateTimeOffset(leave.Date, leave.Offset) + closes)
         {
             issues.Add(Issue.Closed);
+        }
+
+        if (leaveSpot + drive > HomeBy(leave))
+        {
+            issues.Add(Issue.HomeLate);
         }
 
         if (SkyMath.SunAltitude(arrive, spot.Lat, spot.Lon) > FullDarkness)

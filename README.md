@@ -61,7 +61,8 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   - **Sky** — from 6 to 11 PM a clear yes or no for a stargazing trip tonight, with the spot, the drive,
     the round trip with 30 minutes of stars, and when you'd be home; or the reason it's no (cloud, bright
     moon, …). If it only gets good later, it says when to leave. The forecast updates hourly from 6 to 10 PM.
-    The nearest good spot wins unless a clearly darker one is only a little farther. Add your own spots in
+    The nearest good spot wins unless a clearly darker one is only a little farther, and every trip must
+    have you home by 12:15 AM. Add your own spots in
     Settings → Stargazing. The rest of the day it is a placeholder for a weather display.
 - **Text input for widgets** — keyboard input never reaches the wallpaper, so widgets ask the host
   for a small input dialog (`ctx.prompt`).

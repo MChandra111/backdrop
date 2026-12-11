@@ -5,6 +5,7 @@
 
 const ISSUES = {
   closed: () => "The spot closes too early",
+  homelate: (d) => `You'd be home after ${clock(d.homeBy)}`,
   rain: () => "Rain expected",
   cloud: (d) => `${d.cloud}% cloud`,
   haze: () => "Fog or haze",
