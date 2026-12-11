@@ -16,3 +16,40 @@
 .when { color: var(--accent); }
 .event-detail { font-size: 13px; line-height: 1.3; color: var(--ink-2); }
 .foot { margin-top: auto; font-size: 13px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- weather picture (weather.js): fills the card edge to edge, event strips below it */
+.root.weather { padding: 0; gap: 0; }
+.pic { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.pic > .chip { position: absolute; right: 12px; bottom: 36px; font-weight: 700; color: var(--ink-1); background: var(--card-solid); }
+.events { padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.events .event { margin: 0; }
+
+.land, .layer { position: absolute; }
+.land { inset: 0; }
+.layer { left: 0; top: 0; }
+.layer svg { display: block; }
+.layer text { font-family: var(--font-ui); font-weight: 800; }
+.asleep-text { position: absolute; left: 12px; right: 12px; bottom: 26px; text-align: center; }
+.asleep-head { font-size: 17px; font-weight: 800; color: var(--ink-2); }
+
+/* Ambient motion: whole layers, transform/opacity only, stopped by --ambient-state (Still, battery
+   saver). A paused animation shows its first frame, so every first frame is a good still picture. */
+.twinkle, .sway, .rays, .drops, .bolt, .gust { animation-play-state: var(--ambient-state); will-change: transform, opacity; }
+.twinkle { animation: twinkle 5s ease-in-out infinite; }
+.sway { animation: sway 13s ease-in-out infinite; }
+.sway.back { animation-duration: 17s; animation-direction: reverse; }
+.sway.slow { animation-duration: 19s; }
+.rays { animation: spin 90s linear infinite; }
+.fall { position: absolute; overflow: hidden; }
+.drops { position: absolute; left: 0; right: 0; top: -120px; bottom: 0; background-size: 120px 120px; animation: fall 1.1s linear infinite; }
+.drops.storm { animation-duration: 0.75s; }
+.drops.snow { animation-duration: 8s; }
+.bolt { animation: bolt 8s linear infinite; }
+.gust { animation: gust 5s ease-in-out infinite; }
+
+@keyframes twinkle { 50% { opacity: 0.3; } }
+@keyframes sway { 25% { transform: translateX(6px); } 75% { transform: translateX(-6px); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fall { to { transform: translateY(120px); } } /* one tile: seamless */
+@keyframes bolt { 0%, 12% { opacity: 1; } 20%, 88% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes gust { 0% { opacity: 0.9; } 45% { transform: translateX(44px); opacity: 0; } 46% { transform: translateX(-44px); opacity: 0; } 100% { opacity: 0.9; } }
