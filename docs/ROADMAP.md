@@ -148,7 +148,7 @@ A clear yes/no for a stargazing trip, 18:00–23:00; a weather placeholder the r
 - [x] Sky widget: evening view + plain weather placeholder (off by default)
 - [x] Sky events (owner's request): meteor showers, supermoons, planets at their brightest and one planet
       pairing, 2026-12-10 to 2027-12-13, on the widget from a week ahead at any hour (`sky-events.json`)
-- [ ] Owner confirms on screen (Settings, previews, a real evening, switch to the placeholder)
+- [x] Owner approved the widget (hourly updates over a whole evening and sleep/resume not separately watched)
 
 Every December: replace the dates in `sky-events.json` (the widget says so once the list has run out).
 Weather display: to be designed with the owner in a later phase (same widget, `mode: "weather"`).

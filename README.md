@@ -251,7 +251,7 @@ docs/                     roadmap, decisions log, progress notes
 | 8 | Windows toasts for every notification (calendar widget dropped for now) | ✅ Done |
 | 9 | Folder shortcuts: Photos / Music / Work tiles at the top left that open in File Explorer | ✅ Done |
 | 10 | Lighter Kanban ripple; synthesised sounds for Kanban done, Pomodoro phase ends and break reminders | ✅ Done |
-| 11 | Sky widget: good stargazing nights with spot, drive and home time; weather placeholder by day | 🚧 In review |
+| 11 | Sky widget: good stargazing nights with spot, drive and home time; meteor showers and other sky events; weather placeholder by day | ✅ Done |
 | Z | Website limits via browser extension | Later |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).

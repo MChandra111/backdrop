@@ -3,8 +3,8 @@
 ## Current state
 _Overwritten every session. Keep it short._
 
-**Phase 11 (Sky widget: stargazing evenings) built on `phase-11-stargazing` (PR open). Owner likes the widget;
-the 00:15 home limit and the sky events were added after that and still need a look.**
+**Phase 11 (Sky widget: stargazing evenings) done; owner approved it and PR #14 is merged.**
+The 00:15 home limit and the sky events came last and weren't separately confirmed on screen.
 - `StargazingService.cs` (timer, forecast, retries, previews, page payload), `Stargazing.cs` (rules, pure),
   `SkyMath.cs` (sun/moon), `RouteLookup.cs` (drive times via a hidden WebView2, see DECISIONS: TLS 1.3),
   `StargazingSettings.cs`, `SettingsForm.Stargazing.cs`, `stargazing-spots.json` (embedded, public spots only).
@@ -21,5 +21,5 @@ Still open from before:
 - Wrap-up morning view not yet seen on screen. HH:mm pickers in Settings stay light; the first
   focusing click on the desktop isn't forwarded.
 
-**Next step:** owner confirms Phase 11 → merge the PR. Later: design the weather display with the owner.
+**Next step:** design the weather display (Sky widget, daytime) with the owner, as a new phase.
 Phase Z (website limits) is still parked.
