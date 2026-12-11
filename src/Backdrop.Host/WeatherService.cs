@@ -7,7 +7,7 @@ namespace Backdrop.Host;
 /// <summary>
 /// The forecast for home behind the Sky widget's weather picture, shown outside the stargazing hours.
 /// Updated once an hour by one one-shot timer, re-armed on resume and clock changes; nothing is fetched
-/// from 18:00 to 23:00, without a home, or while no monitor shows the widget.
+/// from 18:00 to 22:00, without a home, or while no monitor shows the widget.
 /// All members run on the UI thread.
 /// </summary>
 internal sealed class WeatherService : IDisposable

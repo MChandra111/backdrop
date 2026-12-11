@@ -153,7 +153,7 @@ A clear yes/no for a stargazing trip, 18:00–23:00; a weather placeholder the r
 Every December: replace the dates in `sky-events.json` (the widget says so once the list has run out).
 
 ## Phase 12 — Weather as a picture
-The Sky widget outside 18:00–23:00. Owner: "a *visual* weather teller rather than a text weather teller".
+The Sky widget outside 18:00–22:00. Owner: "a *visual* weather teller rather than a text weather teller".
 - [x] Three live mockups in both moods (landscape, snow globes, weather clock); owner picked the landscape,
       and soft hints in the wallpaper scene over "card only" and "whole wallpaper"
 - [x] Owner approved sending home (rounded to ~1 km) to Open-Meteo, once an hour, not during stargazing hours
@@ -163,6 +163,7 @@ The Sky widget outside 18:00–23:00. Owner: "a *visual* weather teller rather t
 - [x] Soft hints in the scene on every monitor; no drops at Still, frozen under battery saver
 - [x] Settings page renamed "Sky"; previews for rain later, clear, rain, storm, snow, fog, wind, night, offline
 - [x] README, widget guide, privacy wording, DECISIONS, PROGRESS updated
+- [x] Stargazing hours shortened to 18:00–22:00 (owner; was 23:00), last spot forecast at 21:00
 - [ ] Owner confirms on the wallpaper (picture, hints, previews, stargazing and event strips); CPU measured
 
 <!-- The owner has more phases to add between here and Phase Z. -->

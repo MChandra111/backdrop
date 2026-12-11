@@ -58,9 +58,9 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
     with no card behind it and each movable on its own. A click opens the folder in File Explorer;
     a folder that can't be reached (unplugged drive, network share) shows greyed out. Folders are
     picked in Settings → Folders; the page only ever sends a slot number, never a path.
-  - **Sky** — from 6 to 11 PM a clear yes or no for a stargazing trip tonight, with the spot, the drive,
+  - **Sky** — from 6 to 10 PM a clear yes or no for a stargazing trip tonight, with the spot, the drive,
     the round trip with 30 minutes of stars, and when you'd be home; or the reason it's no (cloud, bright
-    moon, …). If it only gets good later, it says when to leave. The forecast updates hourly from 6 to 10 PM.
+    moon, …). If it only gets good later, it says when to leave. The forecast updates hourly from 6 to 9 PM.
     The nearest good spot wins unless a clearly darker one is only a little farther, and every trip must
     have you home by 12:15 AM. Add your own spots in
     Settings → Sky. The rest of the day it shows the weather as a picture: the next 12 hours as one
@@ -173,7 +173,7 @@ flowchart LR
 - **Local-only** — content is served from disk via a virtual host (`https://backdrop.invalid/`);
   no telemetry, no network calls unless a feature needs them. Only the Sky widget uses the network, and only
   once you enable it and set a home. Home is rounded to about 1 km before it is saved, and that point goes to
-  Open-Meteo once an hour for the weather (not from 6 to 11 PM) and once to the OpenStreetMap routing server for
+  Open-Meteo once an hour for the weather (not from 6 to 10 PM) and once to the OpenStreetMap routing server for
   drive times. In the evening Open-Meteo gets the coordinates of the spots. It keeps request logs, including
   the IP address, for 90 days. Home and your own spots are stored only in the local config file.
 - **No admin rights** required.

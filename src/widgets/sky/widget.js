@@ -1,4 +1,4 @@
-// Sky: from 18:00 to 23:00 a clear yes/no for a stargazing trip tonight; the rest of the day the weather
+// Sky: from 18:00 to 22:00 a clear yes/no for a stargazing trip tonight; the rest of the day the weather
 // as a picture (weather.js). The host does all the work (forecasts, moon, choice of spot, when to switch:
 // StargazingService.cs, WeatherService.cs) and posts a ready answer; this only draws it.
 // Below it, meteor showers and other sky events from a week ahead, at any hour.

@@ -55,7 +55,7 @@ internal sealed partial class SettingsForm
         layout.Controls.Add(grid);
         layout.Controls.Add(Hint("In Google Maps, right-click a place and click the numbers to copy them. Home is rounded to " +
             "about 1 km and saved only on this PC. While the Sky widget is on, that rounded point goes to Open-Meteo once an " +
-            "hour for the weather (not from 6 to 11 PM), which keeps its request logs, with your IP address, for 90 days. It also " +
+            "hour for the weather (not from 6 to 10 PM), which keeps its request logs, with your IP address, for 90 days. It also " +
             "goes once to OpenStreetMap's routing server for the drive times, and again only if home or a spot changes."));
         layout.Controls.Add(Heading("My spots"));
         layout.Controls.Add(spots);
@@ -72,7 +72,7 @@ internal sealed partial class SettingsForm
             ("Tonight at 7 PM", SkyPreview.Tonight), ("Sample: good", SkyPreview.SampleGood), ("Sample: bad", SkyPreview.SampleBad),
             ("Sample: offline", SkyPreview.SampleOffline), ("Stop", null)));
         layout.Controls.Add(Hint("Shows on the wallpaper for 5 minutes, with the saved settings. The Sky widget must be ticked " +
-            "under Wallpaper. It normally shows the stargazing answer from 6 to 11 PM and the weather the rest of the day."));
+            "under Wallpaper. It normally shows the stargazing answer from 6 to 10 PM and the weather the rest of the day."));
         layout.Controls.Add(Link("Weather data by Open-Meteo.com (CC BY 4.0)", "https://open-meteo.com/"));
         layout.Controls.Add(Link("Drive times: OSRM / FOSSGIS, © OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"));
         layout.Controls.Add(Link("Wrong road? Fix the map", "https://www.openstreetmap.org/fixthemap"));

@@ -23,14 +23,14 @@ internal enum SkyPreview
 }
 
 /// <summary>
-/// Feeds the Sky widget. 18:00–23:00: "evening" (stargazing verdict), else "weather" (the picture from
-/// WeatherService). The spots' forecast is fetched at 18, 19, 20, 21 and 22:00 by one one-shot timer, re-armed on
+/// Feeds the Sky widget. 18:00–22:00: "evening" (stargazing verdict), else "weather" (the picture from
+/// WeatherService). The spots' forecast is fetched at 18, 19, 20 and 21:00 by one one-shot timer, re-armed on
 /// resume and clock changes; nothing is fetched while no monitor shows the widget or home isn't set.
 /// All members run on the UI thread.
 /// </summary>
 internal sealed class StargazingService : IDisposable
 {
-    private const int FirstHour = 18, LastFetchHour = 22, EndHour = 23, NightEndHour = SkyEvents.NightEndsHour;
+    private const int FirstHour = 18, LastFetchHour = 21, EndHour = 22, NightEndHour = SkyEvents.NightEndsHour;
     private static readonly TimeSpan s_maxAge = TimeSpan.FromHours(2);
     private static readonly int[] s_retryMinutes = [2, 10];
 
@@ -76,7 +76,7 @@ internal sealed class StargazingService : IDisposable
     /// <summary>The stargazing hours: the widget is the evening view's, and no weather is fetched.</summary>
     public static bool IsEvening(DateTimeOffset t) => t.Hour is >= FirstHour and < EndHour;
 
-    /// <summary>The scheduled update the given evening moment belongs to (22:00 also covers 22–23).</summary>
+    /// <summary>The scheduled update the given evening moment belongs to (hours outside it count as the last one).</summary>
     private static DateTimeOffset Slot(DateTimeOffset t) =>
         new(t.Year, t.Month, t.Day, Math.Min(t.Hour, LastFetchHour), 0, 0, t.Offset);
 

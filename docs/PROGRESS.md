@@ -6,7 +6,7 @@ _Overwritten every session. Keep it short._
 **Phase 12 (weather as a picture in the Sky widget) built on `phase-12-weather-picture`; not yet confirmed on the wallpaper.**
 - `WeatherService.cs` (hourly forecast for home), `Weather.cs` (picture rules, samples), `sky/weather.js` (drawing),
   scene hints in `dashboard.js` / `dashboard.css` (`{type:"scene"}`, `body[data-weather]`). Previews: Settings → Sky.
-- Home now goes to Open-Meteo, rounded to ~1 km, hourly outside 18:00–23:00 (owner approved).
+- Home now goes to Open-Meteo, rounded to ~1 km, hourly outside 18:00–22:00 (owner approved).
 - Checked without the app: rules, live forecast with a public stand-in place, blocked network, all conditions in
   both moods, small and large sizes, Still, event strips, stargazing views.
 - Not checked yet: real wallpaper, CPU with the hints running, sleep/resume, a whole day of hourly updates.
@@ -17,7 +17,7 @@ The 00:15 home limit and the sky events came last and weren't separately confirm
   `SkyMath.cs` (sun/moon), `RouteLookup.cs` (drive times via a hidden WebView2, see DECISIONS: TLS 1.3),
   `StargazingSettings.cs`, `SettingsForm.Stargazing.cs`, `stargazing-spots.json` (embedded, public spots only).
 - Sky events: `SkyEvents.cs` + `sky-events.json` (hardcoded until 2027-12-13, renew every December).
-- Widget `sky`: evening 18:00–23:00, otherwise the weather. Off by default.
+- Widget `sky`: evening 18:00–22:00, otherwise the weather. Off by default.
 - Privacy: home, own spots and drive times live in config.json only. Never put them in code, docs, commits or PRs.
 - Checked without the app: rules, sun/moon times against USNO, live forecast and routing with a public stand-in
   home, blocked network, widget in both moods, Settings page.
