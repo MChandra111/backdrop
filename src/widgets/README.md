@@ -38,8 +38,9 @@ colours drawn in code, e.g. cubeclock's canvas — CSS tokens switch by themselv
 "done" sound, played by the host if Settings → Look → Sounds is on; at every motion level), and
 `onFolders(fn)` + `requestFolders()` + `openFolder(slot)` (the folder tiles' slots from Settings → Folders:
 `[{slot, name, set, available}]`; paths never reach the page — see folder-shared/), and
-`onSky(fn)` + `requestSky()` (`{answer, events, eventsRanOut}`: the host's finished stargazing answer or `{mode: "weather"}`, plus
-this week's sky events — see sky/).
+`onSky(fn)` + `requestSky()` (`{answer, events, eventsRanOut}`: the host's finished stargazing answer (`mode: "evening"`) or the weather
+(`mode: "weather"`, `status`, and 12 `hours` of `{at, temp, kind, heavy, windy, light, moon}`), plus
+this week's sky events — see sky/; never coordinates).
 
 Rules: plain JS, no build step; no network; keep idle CPU at zero (timers only while something
 changes, coarser when `ctx.powerSaver`). Keyboard input is not forwarded to the wallpaper — mouse only.
@@ -52,6 +53,9 @@ rounded panel, `.title` the heading with its dot, pill `button`/`button.primary`
 tabular digits). Ambient animation: set `animation-play-state: var(--ambient-state)` (paused at
 Still and under battery saver) and transform/opacity only.
 Text no smaller than 13px.
+Animate whole layers, not shapes inside one SVG (that repaints every frame): sky/weather.js gives each
+moving part its own element. A paused animation shows its first frame, so make that a good still picture.
+The weather hints behind the widgets (`body[data-weather]`) belong to the dashboard, not to a widget.
 A folder without a manifest.json (e.g. folder-shared/) is not a widget: use it for code several widgets
 import (`import … from "../folder-shared/tile.js"`).
 A widget that only matters at certain times can hide itself between them: toggle `.bare` on `.root`

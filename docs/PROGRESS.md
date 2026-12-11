@@ -3,13 +3,21 @@
 ## Current state
 _Overwritten every session. Keep it short._
 
-**Phase 11 (Sky widget: stargazing evenings) done; owner approved it and PR #14 is merged.**
+**Phase 12 (weather as a picture in the Sky widget) built on `phase-12-weather-picture`; not yet confirmed on the wallpaper.**
+- `WeatherService.cs` (hourly forecast for home), `Weather.cs` (picture rules, samples), `sky/weather.js` (drawing),
+  scene hints in `dashboard.js` / `dashboard.css` (`{type:"scene"}`, `body[data-weather]`). Previews: Settings → Sky.
+- Home now goes to Open-Meteo, rounded to ~1 km, hourly outside 18:00–23:00 (owner approved).
+- Checked without the app: rules, live forecast with a public stand-in place, blocked network, all conditions in
+  both moods, small and large sizes, Still, event strips, stargazing views.
+- Not checked yet: real wallpaper, CPU with the hints running, sleep/resume, a whole day of hourly updates.
+
+**Phase 11 (stargazing evenings) merged with PR #14.**
 The 00:15 home limit and the sky events came last and weren't separately confirmed on screen.
 - `StargazingService.cs` (timer, forecast, retries, previews, page payload), `Stargazing.cs` (rules, pure),
   `SkyMath.cs` (sun/moon), `RouteLookup.cs` (drive times via a hidden WebView2, see DECISIONS: TLS 1.3),
   `StargazingSettings.cs`, `SettingsForm.Stargazing.cs`, `stargazing-spots.json` (embedded, public spots only).
 - Sky events: `SkyEvents.cs` + `sky-events.json` (hardcoded until 2027-12-13, renew every December).
-- Widget `sky`: evening 18:00–23:00, otherwise a "Weather, coming later" placeholder. Off by default.
+- Widget `sky`: evening 18:00–23:00, otherwise the weather. Off by default.
 - Privacy: home, own spots and drive times live in config.json only. Never put them in code, docs, commits or PRs.
 - Checked without the app: rules, sun/moon times against USNO, live forecast and routing with a public stand-in
   home, blocked network, widget in both moods, Settings page.
@@ -21,5 +29,5 @@ Still open from before:
 - Wrap-up morning view not yet seen on screen. HH:mm pickers in Settings stay light; the first
   focusing click on the desktop isn't forwarded.
 
-**Next step:** design the weather display (Sky widget, daytime) with the owner, as a new phase.
+**Next step:** owner's check on the wallpaper, then merge the Phase 12 PR.
 Phase Z (website limits) is still parked.
