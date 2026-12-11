@@ -1,0 +1,9 @@
+[
+  { "id": "lbj-tadra", "name": "LBJ Grasslands, Tadra Point", "lat": 33.3715, "lon": -97.5866, "darkness": 21.0 },
+  { "id": "coffee-mill", "name": "Coffee Mill Lake", "lat": 33.7372, "lon": -95.9738, "darkness": 21.5 },
+  { "id": "bonham", "name": "Bonham State Park", "lat": 33.5467, "lon": -96.1448, "darkness": 21.0, "closes": "22:00" },
+  { "id": "cooper-doctors", "name": "Cooper Lake, Doctors Creek", "lat": 33.3378, "lon": -95.6645, "darkness": 21.4, "closes": "22:00" },
+  { "id": "dinosaur-valley", "name": "Dinosaur Valley State Park", "lat": 32.2462, "lon": -97.8134, "darkness": 20.9, "closes": "22:00" },
+  { "id": "meridian", "name": "Meridian State Park", "lat": 31.8908, "lon": -97.6976, "darkness": 21.5, "closes": "22:00" },
+  { "id": "copper-breaks", "name": "Copper Breaks State Park", "lat": 34.1122, "lon": -99.7433, "darkness": 21.9, "closes": "22:00" }
+]

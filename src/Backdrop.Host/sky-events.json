@@ -1,0 +1,18 @@
+[
+  { "night": "2026-12-13", "name": "Geminid meteor shower", "detail": "Up to 150 an hour. Best after 10 PM, no moon." },
+  { "night": "2026-12-21", "name": "Ursid meteor shower", "detail": "About 10 an hour, but the bright moon hides most." },
+  { "night": "2026-12-23", "name": "Supermoon", "detail": "The closest and biggest-looking full moon of 2026." },
+  { "night": "2027-01-03", "name": "Quadrantid meteor shower", "detail": "Up to 80 an hour. Best from 1 AM to dawn, almost no moon." },
+  { "night": "2027-01-22", "name": "Supermoon", "detail": "The closest and biggest-looking full moon of 2027." },
+  { "night": "2027-02-10", "name": "Jupiter at its brightest", "detail": "Up all night, all month. Binoculars show its moons." },
+  { "night": "2027-02-19", "name": "Mars at its brightest", "detail": "Bright orange and up all night; fades over the next weeks." },
+  { "night": "2027-04-22", "name": "Lyrid meteor shower", "detail": "About 18 an hour, but the bright moon hides most." },
+  { "night": "2027-05-05", "name": "Eta Aquariid meteor shower", "detail": "Up to 50 an hour. Best from 4 AM to dawn, no moon." },
+  { "night": "2027-07-30", "name": "Delta Aquariid meteor shower", "detail": "About 25 an hour. Best from midnight to 4 AM." },
+  { "night": "2027-08-12", "name": "Perseid meteor shower", "detail": "Over 100 an hour. Best after 3 AM, once the moon is down." },
+  { "night": "2027-10-17", "name": "Saturn at its brightest", "detail": "Up all night, all month. A small telescope shows the rings." },
+  { "night": "2027-10-21", "name": "Orionid meteor shower", "detail": "About 20 an hour, best after 2 AM; the moon hides many." },
+  { "night": "2027-11-17", "name": "Leonid meteor shower", "detail": "15 or more an hour, best after 2 AM; the moon hides many." },
+  { "night": "2027-11-24", "name": "Venus meets Mars", "detail": "Almost touching, low in the southwest around 6 PM." },
+  { "night": "2027-12-13", "name": "Geminid meteor shower", "detail": "Up to 150 an hour, but the full moon hides most." }
+]

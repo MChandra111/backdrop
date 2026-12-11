@@ -121,6 +121,9 @@ internal sealed class AppConfig
     /// monitor; which monitors show them is the usual per-monitor widget choice.</summary>
     public List<FolderSlot> Folders { get; set; } = FolderSlot.Normalize(null);
 
+    /// <summary>Stargazing (Sky widget): home, drive limits, own spots. Personal, so only ever here.</summary>
+    public StargazingSettings Stargazing { get; set; } = new();
+
     /// <summary>Saved layout for a monitor, or null.</summary>
     public MonitorLayout? FindLayout(string monitorId) =>
         Layouts.FirstOrDefault(kv => string.Equals(kv.Key, monitorId, StringComparison.OrdinalIgnoreCase)).Value;
@@ -174,6 +177,7 @@ internal static class ConfigStore
             config.Rules ??= [];
             config.Breaks = (config.Breaks ?? new BreakSettings()).Normalized();
             config.Appearance = (config.Appearance ?? new AppearanceSettings()).Normalized();
+            config.Stargazing = (config.Stargazing ?? new StargazingSettings()).Normalized();
             return config;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)

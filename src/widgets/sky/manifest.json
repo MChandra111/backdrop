@@ -1,0 +1,9 @@
+{
+  "id": "sky",
+  "name": "Sky",
+  "entry": "widget.js",
+  "style": "widget.css",
+  "defaultSize": { "w": 4, "h": 3 },
+  "defaultEnabled": false,
+  "settings": []
+}

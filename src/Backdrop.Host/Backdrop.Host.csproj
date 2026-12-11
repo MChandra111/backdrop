@@ -37,6 +37,9 @@
   <ItemGroup>
     <!-- Static web content served to WebView2 via a virtual host name (see WallpaperWindow.cs). -->
     <None Include="wwwroot\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Public stargazing spots (Phase 11). The user's own spots live in config.json only. -->
+    <EmbeddedResource Include="stargazing-spots.json" LogicalName="stargazing-spots.json" />
+    <EmbeddedResource Include="sky-events.json" LogicalName="sky-events.json" />
     <!-- Widgets live in src/widgets/<id>/ but are served from the page's own origin
          (wwwroot/widgets/<id>/), so ES-module imports need no CORS. -->
     <None Include="..\widgets\*\**\*" Link="wwwroot\widgets\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

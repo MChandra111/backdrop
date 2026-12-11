@@ -61,7 +61,7 @@ If a build fails: read only the error lines (`dotnet build 2>&1 | Select-String 
 - Every non-obvious Win32 call gets a 1–2 line comment saying *why*.
 - No polling loops: use window messages, WinEvent hooks, timers only when unavoidable.
 - Targets: idle CPU < 1%, reasonable memory, no admin, no telemetry, no network calls
-  except those a feature explicitly needs (WebView2 bootstrapper, calendar OAuth in Phase 8).
+  except those a feature explicitly needs (WebView2 bootstrapper; Open-Meteo + OSRM for the Sky widget).
 - All top-level windows: WS_EX_TOOLWINDOW, never WS_EX_APPWINDOW (keep out of alt-tab/taskbar)
   — except the Settings window, which is a normal window while open.
 
@@ -79,6 +79,8 @@ If a build fails: read only the error lines (`dotnet build 2>&1 | Select-String 
 - Toasts need Start Menu\Programs\Backdrop.lnk with the AppUserModelID (Notifier.cs); a registry-only
   AUMID fails on Win10. A Claude-launched run writes the .lnk into the redirected AppData → test toasts
   from the owner's terminal.
+- Windows 10's TLS (HttpClient) can't do TLS 1.3: for a 1.3-only server use a hidden WebView2 (RouteLookup.cs).
+- Stargazing: home, own spots and drive times are personal → config.json only, never repo, log or page.
 - Running instance locks the exe: ask the owner to Quit from tray (killing skips wallpaper
   refresh); compile-check meanwhile with `dotnet build src/Backdrop.Host -o <scratch dir>`.
 

@@ -46,6 +46,7 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly ToolStripMenuItem _pauseItem;
     private readonly Notifier _notifier; // toasts (tray balloon fallback) for everything user-facing
     private readonly Sounds _sounds;     // short synthesised cues (Kanban done, Pomodoro, breaks)
+    private readonly StargazingService _stargazing;
     private PauseBlockingForm? _pauseForm;
     private PromptForm? _prompt; // at most one widget text prompt at a time
     // Timer/countdown alarms requested by widgets, keyed by widget instance: each instance owns a
@@ -153,6 +154,9 @@ internal sealed class BackdropContext : ApplicationContext
             text => _notifier.Show(text, NotifyKind.Reminder, tag: "break", silent: _sounds.Enabled),
             () => _sounds.Play(Cue.Break));
         _tracker.AwayChanged += (_, at) => _breakNudge.SetAway(_tracker.Away, at);
+        _stargazing = new StargazingService(() => _config.Stargazing,
+            () => _windows.Values.Any(ShowsSky), () => ConfigStore.Save(_config));
+        _stargazing.Changed += (_, _) => PushSky();
         OnForegroundWindowChanged();
 
         StartAttach();
@@ -342,6 +346,7 @@ internal sealed class BackdropContext : ApplicationContext
             // plugged in or out meanwhile shows up the moment the user can see the wallpaper.
             PushUsage();
             PushAllFolders();
+            PushSky(); // "leave now" and "home by" for this very moment; no download
         }
     }
 
@@ -545,6 +550,10 @@ internal sealed class BackdropContext : ApplicationContext
                 case "folders-request":
                     PushFolders(msg.Source);
                     break;
+                case "sky-request":
+                    // A Sky widget just mounted: answer now, and fetch if this hour's update is missing.
+                    _stargazing.Update("widget");
+                    break;
                 case "folder-open":
                     OpenFolder(msg.Source, msg.Root);
                     break;
@@ -557,6 +566,25 @@ internal sealed class BackdropContext : ApplicationContext
         {
             // JsonElement getters throw these on a wrong shape: a buggy widget mustn't crash the host.
             Log.Error($"Malformed '{msg.Type}' message from the page", ex);
+        }
+    }
+
+    private bool ShowsSky(WallpaperWindow window) =>
+        _config.FindLayout(window.Monitor.Id)?.Widgets.Any(p => p.WidgetId == "sky") == true;
+
+    /// <summary>{type:"sky"} to the pages that show the widget (StargazingService.Payload).</summary>
+    private void PushSky()
+    {
+        var targets = _windows.Values.Where(ShowsSky).ToList();
+        if (targets.Count == 0)
+        {
+            return;
+        }
+
+        var payload = _stargazing.Payload();
+        foreach (var w in targets)
+        {
+            w.PostToPage(payload);
         }
     }
 
@@ -805,12 +833,17 @@ internal sealed class BackdropContext : ApplicationContext
         _settings.PreviewSoundRequested += (_, p) => _sounds.Preview(p.Cue, p.Volume);
         _settings.Saved += (_, result) =>
         {
-            ApplySettings(result);
+            bool skyChanged = ApplySettings(result);
             ConfigStore.Save(_config);
             Reconcile(force: true, reason: "settings saved");
             PushAllLayouts();
             PushAllFolders(); // the list may have changed without the widget remounting
+            if (skyChanged)
+            {
+                _stargazing.SettingsChanged();
+            }
         };
+        _settings.SkyPreviewRequested += (_, preview) => _stargazing.SetPreview(preview);
         _settings.TestNotificationRequested += (_, _) =>
             _notifier.Show("Test notification: this is how Backdrop reminds you.", NotifyKind.Reminder, tag: "test");
         _settings.FormClosed += (_, _) => _settings = null;
@@ -820,7 +853,8 @@ internal sealed class BackdropContext : ApplicationContext
 
     /// <summary>Merge the Settings dialog's result into the live config. Merging (instead of
     /// replacing the config) keeps widget positions the user dragged while the dialog was open.</summary>
-    private void ApplySettings(SettingsResult result)
+    /// <returns>True if the stargazing settings changed (forecast and drive times need a refresh).</returns>
+    private bool ApplySettings(SettingsResult result)
     {
         _config.Monitors = result.Monitors;
         _config.Rules = result.Rules;
@@ -855,6 +889,18 @@ internal sealed class BackdropContext : ApplicationContext
         }
 
         _config.Folders = FolderSlot.Normalize(result.Folders);
+
+        // Known drive times stay valid only while home does; Normalized() drops those of removed spots.
+        var sky = result.Stargazing;
+        if (sky.HomeLat == _config.Stargazing.HomeLat && sky.HomeLon == _config.Stargazing.HomeLon)
+        {
+            sky.DriveMinutes = _config.Stargazing.DriveMinutes;
+        }
+
+        sky = sky.Normalized();
+        bool skyChanged = JsonSerializer.Serialize(sky) != JsonSerializer.Serialize(_config.Stargazing);
+        _config.Stargazing = sky;
+        return skyChanged;
     }
 
     private void DisposeAllWindows()
@@ -893,6 +939,7 @@ internal sealed class BackdropContext : ApplicationContext
         _prompt?.Close();
         _enforcer.Dispose();
         _breakNudge.Dispose();
+        _stargazing.Dispose();
         _look.Dispose();
         _sounds.Dispose();
         foreach (var id in _alarms.Keys.ToList())

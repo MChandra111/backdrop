@@ -135,6 +135,24 @@ Owner feedback: the "done" effect is nice but a little in-your-face; add a prett
 - [x] Widget guide, README, DECISIONS, PROGRESS updated
 - [x] Owner confirms on screen and by ear (break tone inside a real fullscreen game not separately tried)
 
+## Phase 11 — Sky widget: stargazing evenings
+A clear yes/no for a stargazing trip, 18:00–23:00; a weather placeholder the rest of the day.
+- [x] Sun, moon and full darkness computed locally (`SkyMath.cs`, checked against US Naval Observatory times)
+- [x] Good-night rules and choice of spot as plain functions (`Stargazing.cs`): nearest good spot, unless a
+      clearly darker one costs ≤ 20 more minutes each way; closing times; longest drive per weeknight / weekend;
+      back home by 00:15 at the latest (owner's request)
+- [x] Forecast at 18, 19, 20, 21, 22:00 from Open-Meteo (spots only), one one-shot timer, two retries,
+      nothing older than 2 hours shown
+- [x] Drive times looked up once from OpenStreetMap's OSRM server and kept in config.json; estimate as fallback
+- [x] Settings → Stargazing: home (rounded to ~1 km, local only), drive limits, own spots, previews
+- [x] Sky widget: evening view + plain weather placeholder (off by default)
+- [x] Sky events (owner's request): meteor showers, supermoons, planets at their brightest and one planet
+      pairing, 2026-12-10 to 2027-12-13, on the widget from a week ahead at any hour (`sky-events.json`)
+- [x] Owner approved the widget (hourly updates over a whole evening and sleep/resume not separately watched)
+
+Every December: replace the dates in `sky-events.json` (the widget says so once the list has run out).
+Weather display: to be designed with the owner in a later phase (same widget, `mode: "weather"`).
+
 <!-- The owner has more phases to add between here and Phase Z. -->
 
 ## Phase Z — Websites (PARKED: last, only when the owner says so)
