@@ -8,7 +8,8 @@ internal sealed record WidgetChoice(string WidgetId, Dictionary<string, JsonElem
 /// <summary>What the Settings dialog changed. Widgets: monitor id → enabled widgets.</summary>
 internal sealed record SettingsResult(
     MonitorSelection Monitors, Dictionary<string, List<WidgetChoice>> Widgets, List<UsageRule> Rules,
-    BreakSettings Breaks, AppearanceSettings Appearance, List<FolderSlot> Folders);
+    BreakSettings Breaks, AppearanceSettings Appearance, List<FolderSlot> Folders,
+    StargazingSettings Stargazing);
 
 /// <summary>
 /// Settings window. Unlike every other Backdrop window this is a normal top-level window (taskbar
@@ -120,7 +121,9 @@ internal sealed partial class SettingsForm : Form
         lookPage.Controls.Add(BuildLookPanel(config.Appearance));
         var foldersPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill, Visible = false };
         foldersPage.Controls.Add(BuildFoldersPanel(config.Folders));
-        pages.Controls.AddRange([wallpaperPage, foldersPage, rulesPage, breaksPage, lookPage]);
+        var skyPage = new Panel { AutoScroll = true, Padding = new Padding(8), Dock = DockStyle.Fill, Visible = false };
+        skyPage.Controls.Add(BuildStargazingPanel(config.Stargazing));
+        pages.Controls.AddRange([wallpaperPage, foldersPage, rulesPage, breaksPage, skyPage, lookPage]);
 
         var nav = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, WrapContents = false, Margin = new Padding(0, 0, 12, 0) };
         nav.Controls.Add(new Label { Text = "Backdrop", AutoSize = true, Font = Theme.Ui(13f, FontStyle.Bold), ForeColor = Theme.Accent, Margin = new Padding(4, 6, 3, 14) });
@@ -128,6 +131,7 @@ internal sealed partial class SettingsForm : Form
         nav.Controls.Add(NavButton("Folders", foldersPage, selected: false));
         nav.Controls.Add(NavButton("Usage limits", rulesPage, selected: false));
         nav.Controls.Add(NavButton("Breaks", breaksPage, selected: false));
+        nav.Controls.Add(NavButton("Stargazing", skyPage, selected: false));
         nav.Controls.Add(NavButton("Look", lookPage, selected: false));
 
         var outer = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };
@@ -390,6 +394,11 @@ internal sealed partial class SettingsForm : Form
             return; // an invalid rule was reported to the user; keep the dialog open
         }
 
+        if (!TryCollectStargazing(out var stargazing))
+        {
+            return; // same for a home or spot position that can't be read
+        }
+
         var monitors = new MonitorSelection
         {
             Mode = _allRadio.Checked ? MonitorMode.All : MonitorMode.Selected,
@@ -399,7 +408,7 @@ internal sealed partial class SettingsForm : Form
             kv => kv.Key,
             kv => kv.Value.Select(w => new WidgetChoice(w.Key, w.Value)).ToList(),
             StringComparer.OrdinalIgnoreCase);
-        Saved?.Invoke(this, new SettingsResult(monitors, widgets, rules, CollectBreaks(), CollectAppearance(), CollectFolders()));
+        Saved?.Invoke(this, new SettingsResult(monitors, widgets, rules, CollectBreaks(), CollectAppearance(), CollectFolders(), stargazing));
         Close();
     }
 
