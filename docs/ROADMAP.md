@@ -164,7 +164,10 @@ The Sky widget outside 18:00–22:00. Owner: "a *visual* weather teller rather t
 - [x] Settings page renamed "Sky"; previews for rain later, clear, rain, storm, snow, fog, wind, night, offline
 - [x] README, widget guide, privacy wording, DECISIONS, PROGRESS updated
 - [x] Stargazing hours shortened to 18:00–22:00 (owner; was 23:00), last spot forecast at 21:00
-- [ ] Owner confirms on the wallpaper (picture, hints, previews, stargazing and event strips); CPU measured
+- [x] Owner confirmed on the wallpaper
+- [x] CPU measured: about 0.05% while paused behind a fullscreen app, near 0 at Still
+- [ ] CPU under 1% while the scene is moving: not met. The plain Gentle scene (older than this phase) takes about
+      1.5–2% of the PC, rain hints add about 0.5%
 
 <!-- The owner has more phases to add between here and Phase Z. -->
 

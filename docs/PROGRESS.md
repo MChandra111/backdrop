@@ -3,13 +3,16 @@
 ## Current state
 _Overwritten every session. Keep it short._
 
-**Phase 12 (weather as a picture in the Sky widget) built on `phase-12-weather-picture`; not yet confirmed on the wallpaper.**
+**Phase 12 (weather as a picture in the Sky widget) done: owner confirmed on the wallpaper, merged with PR #15.**
 - `WeatherService.cs` (hourly forecast for home), `Weather.cs` (picture rules, samples), `sky/weather.js` (drawing),
   scene hints in `dashboard.js` / `dashboard.css` (`{type:"scene"}`, `body[data-weather]`). Previews: Settings → Sky.
 - Home now goes to Open-Meteo, rounded to ~1 km, hourly outside 18:00–22:00 (owner approved).
 - Checked without the app: rules, live forecast with a public stand-in place, blocked network, all conditions in
   both moods, small and large sizes, Still, event strips, stargazing views.
-- Not checked yet: real wallpaper, CPU with the hints running, sleep/resume, a whole day of hourly updates.
+- **CPU target missed while the scene moves.** Headless Edge at 2560x1440, share of a 20-core PC, two rounds with a game
+  running: Still ~0–0.1%, plain Gentle scene 1.5–2.0%, with rain hints 2.1–2.5%, hints + Sky card 2.2–2.6%. Mostly the GPU
+  process drawing every frame. The real app: ~0.05% paused, roughly 1.6% in short stretches while visible.
+- Not checked yet: sleep/resume, a whole day of hourly updates.
 
 **Phase 11 (stargazing evenings) merged with PR #14.**
 The 00:15 home limit and the sky events came last and weren't separately confirmed on screen.
@@ -24,10 +27,10 @@ The 00:15 home limit and the sky events came last and weren't separately confirm
 - Not checked yet: hourly updates over a whole evening, sleep/resume.
 
 Still open from before:
-- Idle CPU at Still / Gentle (Phase 7c) not recorded. Pomodoro phase-end toast not separately watched.
+- Pomodoro phase-end toast not separately watched.
 - Break tone and Pomodoro cues not separately tried inside a real fullscreen game.
 - Wrap-up morning view not yet seen on screen. HH:mm pickers in Settings stay light; the first
   focusing click on the desktop isn't forwarded.
 
-**Next step:** owner's check on the wallpaper, then merge the Phase 12 PR.
+**Next step:** bring the moving scene under 1% CPU (see Phase 12 above), if the owner wants it; otherwise the next phase.
 Phase Z (website limits) is still parked.
