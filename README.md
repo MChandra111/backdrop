@@ -3,7 +3,7 @@
 **An interactive desktop wallpaper for Windows that doubles as a personal dashboard and an app usage limiter.**
 
 Backdrop replaces your static wallpaper with a live web page that renders *behind your desktop
-icons*: a clock, a Kanban board, a Pomodoro timer, an end-of-day wrap-up card, your screen time and folder shortcuts, and it can limit or block apps
+icons*: a clock, a Kanban board, a Pomodoro timer, an end-of-day wrap-up card, your screen time, folder shortcuts and good nights for stargazing, and it can limit or block apps
 you want to spend less time in. You can click it like a normal page, it stays out of Alt-Tab and the taskbar, and it
 gets out of the way — pausing itself when a fullscreen app or game covers it.
 
@@ -58,6 +58,11 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
     with no card behind it and each movable on its own. A click opens the folder in File Explorer;
     a folder that can't be reached (unplugged drive, network share) shows greyed out. Folders are
     picked in Settings → Folders; the page only ever sends a slot number, never a path.
+  - **Sky** — from 6 to 11 PM a clear yes or no for a stargazing trip tonight, with the spot, the drive,
+    the round trip with 30 minutes of stars, and when you'd be home; or the reason it's no (cloud, bright
+    moon, …). If it only gets good later, it says when to leave. The forecast updates hourly from 6 to 10 PM.
+    The nearest good spot wins unless a clearly darker one is only a little farther. Add your own spots in
+    Settings → Stargazing. The rest of the day it is a placeholder for a weather display.
 - **Text input for widgets** — keyboard input never reaches the wallpaper, so widgets ask the host
   for a small input dialog (`ctx.prompt`).
 - **Usage monitor** — per-app foreground time recorded locally to SQLite (executable names only,
@@ -117,14 +122,17 @@ flowchart LR
         Sounds["Sounds<br/>synthesised cues<br/>(SoundPlayer)"]
         Input["DesktopInput<br/>low-level mouse hook"]
         Cfg["Config + widget catalog<br/>config.json · manifests"]
+        Sky["StargazingService<br/>forecast · sun/moon · rules ·<br/>drive times (once)"]
         Settings["Settings window"]
         Look["Look<br/>mood (Auto by time) · motion"]
         WW["WallpaperWindow<br/>(one per monitor)<br/>DirectComposition visual"]
     end
 
+    Net["Open-Meteo (spots only)<br/>OSRM routing (once)"]
+
     subgraph Page["WebView2 page (per monitor)"]
         Dash["dashboard.js<br/>scene · grid · edit layout"]
-        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · cube clock · kanban ·<br/>pomodoro · wrap-up · screen time ·<br/>folder tiles"]
+        Widgets["Widgets (ES modules,<br/>shadow DOM)<br/>clock · cube clock · kanban ·<br/>pomodoro · wrap-up · screen time ·<br/>sky · folder tiles"]
     end
 
     Watch -- events --> Ctx
@@ -137,11 +145,13 @@ flowchart LR
     Ctx -- "done · Pomodoro ends · break nudge" --> Sounds
     Ctx --> WW
     Ctx -- "folder-open (slot)" --> Folders
+    Sky -- "tonight's answer" --> Ctx
+    Net --> Sky
     WW -- "SetParent" --> Worker
     Icons -. "clicks land here" .-> Input
     Input -- "SendMouseInput" --> WW
-    WW -- "layout · look · power · monitor · usage · prompt-result · folders" --> Dash
-    Dash -- "layout-save · alarm · sound · usage-request · prompt ·<br/>folders-request · folder-open" --> WW
+    WW -- "layout · look · power · monitor · usage · prompt-result · folders · sky" --> Dash
+    Dash -- "layout-save · alarm · sound · usage-request · prompt ·<br/>folders-request · folder-open · sky-request" --> WW
     Dash --> Widgets
 ```
 
@@ -150,7 +160,10 @@ flowchart LR
   target idle CPU < 1%.
 - **One shared browser environment** — every monitor adds only a renderer process.
 - **Local-only** — content is served from disk via a virtual host (`https://backdrop.invalid/`);
-  no telemetry, no network calls unless a feature needs them.
+  no telemetry, no network calls unless a feature needs them. Only the Sky widget uses the network, and only
+  once you enable it and set a home: Open-Meteo gets the coordinates of the spots (never home), and the
+  OpenStreetMap routing server gets home, rounded to about 1 km, once to look up drive times. Home and your
+  own spots stay in the local config file.
 - **No admin rights** required.
 
 Architectural decisions and their reasons are logged in [`docs/DECISIONS.md`](docs/DECISIONS.md).
@@ -197,14 +210,17 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   Enforcer.cs             escalation: notify → minimize → BlockOverlay; pause
   BreakNudge.cs           "take a break" nudge; held while a fullscreen app is in front
   Notifier.cs             Windows toasts (Start-menu shortcut identity), tray balloon fallback
-  SettingsForm*.cs        Wallpaper, Folders, Usage limits, Breaks and Look sections (side nav)
+  SettingsForm*.cs        Wallpaper, Folders, Usage limits, Breaks, Stargazing and Look sections (side nav)
   FolderShortcuts.cs      folder tiles: reachability check (with timeout), open in File Explorer
+  StargazingService.cs    Sky widget: hourly forecast, retries, previews; rules in Stargazing.cs
+  SkyMath.cs              sun and moon positions, computed locally
+  RouteLookup.cs          one-off drive times through a hidden WebView2 (the server needs TLS 1.3)
   Theme.cs                WinForms palette mirroring the CSS tokens, dark title bar
   PromptForm.cs           one-line text input on behalf of a widget (ctx.prompt)
   Widgets.cs              manifest loader, layout model
   wwwroot/                dashboard page (grid, edit mode); design tokens in dashboard.css,
                           shared widget chrome in widget-base.css, bundled fonts in fonts/
-src/widgets/              clock, cubeclock, kanban, timer (Pomodoro), wrapup, screentime,
+src/widgets/              clock, cubeclock, kanban, timer (Pomodoro), wrapup, screentime, sky,
                           folder-1…5 (folder tiles; 4–5 hidden) sharing folder-shared/
 docs/                     roadmap, decisions log, progress notes
 ```
@@ -231,6 +247,7 @@ docs/                     roadmap, decisions log, progress notes
 | 8 | Windows toasts for every notification (calendar widget dropped for now) | ✅ Done |
 | 9 | Folder shortcuts: Photos / Music / Work tiles at the top left that open in File Explorer | ✅ Done |
 | 10 | Lighter Kanban ripple; synthesised sounds for Kanban done, Pomodoro phase ends and break reminders | ✅ Done |
+| 11 | Sky widget: good stargazing nights with spot, drive and home time; weather placeholder by day | 🚧 In review |
 | Z | Website limits via browser extension | Later |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -250,3 +267,10 @@ Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 | Host ↔ page | WebView2 web messaging (`PostWebMessageAsJson` / `chrome.webview.postMessage`) |
 | Storage | JSON config (`System.Text.Json`), WebView2 `localStorage` for widget state, SQLite (`Microsoft.Data.Sqlite`) for usage history |
 | Platform | Windows 10 22H2 primary; Windows 11 24H2+ code path implemented, untested |
+
+## Data credits
+
+- [Weather data by Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Drive times: [OSRM](https://project-osrm.org/) server run by [FOSSGIS](https://routing.openstreetmap.de/about.html),
+  © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([fix the map](https://www.openstreetmap.org/fixthemap))
+- Darkness of the built-in spots: [Light Pollution Atlas 2022](https://djlorenz.github.io/astronomy/lp2022/) by David Lorenz
