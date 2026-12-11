@@ -144,14 +144,30 @@ A clear yes/no for a stargazing trip, 18:00–23:00; a weather placeholder the r
 - [x] Forecast at 18, 19, 20, 21, 22:00 from Open-Meteo (spots only), one one-shot timer, two retries,
       nothing older than 2 hours shown
 - [x] Drive times looked up once from OpenStreetMap's OSRM server and kept in config.json; estimate as fallback
-- [x] Settings → Stargazing: home (rounded to ~1 km, local only), drive limits, own spots, previews
+- [x] Settings → Sky (then "Stargazing"): home (rounded to ~1 km, local only), drive limits, own spots, previews
 - [x] Sky widget: evening view + plain weather placeholder (off by default)
 - [x] Sky events (owner's request): meteor showers, supermoons, planets at their brightest and one planet
       pairing, 2026-12-10 to 2027-12-13, on the widget from a week ahead at any hour (`sky-events.json`)
 - [x] Owner approved the widget (hourly updates over a whole evening and sleep/resume not separately watched)
 
 Every December: replace the dates in `sky-events.json` (the widget says so once the list has run out).
-Weather display: to be designed with the owner in a later phase (same widget, `mode: "weather"`).
+
+## Phase 12 — Weather as a picture
+The Sky widget outside 18:00–22:00. Owner: "a *visual* weather teller rather than a text weather teller".
+- [x] Three live mockups in both moods (landscape, snow globes, weather clock); owner picked the landscape,
+      and soft hints in the wallpaper scene over "card only" and "whole wallpaper"
+- [x] Owner approved sending home (rounded to ~1 km) to Open-Meteo, once an hour, not during stargazing hours
+- [x] Hourly forecast for home (`WeatherService.cs`): one one-shot timer, two retries, nothing over 2 hours old shown
+- [x] Picture rules (`Weather.cs`): kind per hour, day/twilight/night and moon phase computed locally, °F/°C by region
+- [x] Landscape (`sky/weather.js`): 12 hours, hills = temperature; sleeping cloud when offline, loading or no home
+- [x] Soft hints in the scene on every monitor; no drops at Still, frozen under battery saver
+- [x] Settings page renamed "Sky"; previews for rain later, clear, rain, storm, snow, fog, wind, night, offline
+- [x] README, widget guide, privacy wording, DECISIONS, PROGRESS updated
+- [x] Stargazing hours shortened to 18:00–22:00 (owner; was 23:00), last spot forecast at 21:00
+- [x] Owner confirmed on the wallpaper
+- [x] CPU measured: about 0.05% while paused behind a fullscreen app, near 0 at Still
+- [ ] CPU under 1% while the scene is moving: not met. The plain Gentle scene (older than this phase) takes about
+      1.5–2% of the PC, rain hints add about 0.5%
 
 <!-- The owner has more phases to add between here and Phase Z. -->
 

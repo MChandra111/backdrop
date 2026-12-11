@@ -131,7 +131,7 @@ internal sealed partial class SettingsForm : Form
         nav.Controls.Add(NavButton("Folders", foldersPage, selected: false));
         nav.Controls.Add(NavButton("Usage limits", rulesPage, selected: false));
         nav.Controls.Add(NavButton("Breaks", breaksPage, selected: false));
-        nav.Controls.Add(NavButton("Stargazing", skyPage, selected: false));
+        nav.Controls.Add(NavButton("Sky", skyPage, selected: false));
         nav.Controls.Add(NavButton("Look", lookPage, selected: false));
 
         var outer = new TableLayoutPanel { ColumnCount = 2, AutoSize = true, Dock = DockStyle.Fill };

@@ -1,8 +1,10 @@
-// Sky: from 18:00 to 23:00 a clear yes/no for a stargazing trip tonight; the rest of the day a
-// placeholder for the weather display (to be designed). The host does all the work (forecast, moon,
-// choice of spot, when to switch: StargazingService.cs) and posts a ready answer; this only draws it.
+// Sky: from 18:00 to 22:00 a clear yes/no for a stargazing trip tonight; the rest of the day the weather
+// as a picture (weather.js). The host does all the work (forecasts, moon, choice of spot, when to switch:
+// StargazingService.cs, WeatherService.cs) and posts a ready answer; this only draws it.
 // Below it, meteor showers and other sky events from a week ahead, at any hour.
 // No timers here: the host pushes on every change and whenever the desktop comes to the front.
+
+import { landscape, sleeping } from "./weather.js";
 
 const ISSUES = {
   closed: () => "The spot closes too early",
@@ -16,27 +18,69 @@ const ISSUES = {
 };
 
 const PLAIN = {
-  "no-home": ["Where is home?", "Set it in Settings → Stargazing to get tonight's answer."],
-  "no-spot": ["No spot in reach tonight", "Raise the longest drive in Settings → Stargazing."],
+  "no-home": ["Where is home?", "Set it in Settings → Sky to get tonight's answer."],
+  "no-spot": ["No spot in reach tonight", "Raise the longest drive in Settings → Sky."],
   loading: ["Checking the sky…", ""],
   offline: ["Couldn't get the forecast", "Trying again soon."],
 };
 
-export function mount(root, ctx) {
-  ctx.onSky(({ answer, events, eventsRanOut }) => {
-    const parts = answer.mode === "evening" ? evening(answer) : weather();
-    // A full "yes" card only has room for the nearest event; the others for two.
-    const strip = eventStrip(events.slice(0, answer.status === "yes" ? 1 : 2), eventsRanOut);
-    const foot = parts.at(-1).classList.contains("foot") ? parts.pop() : null;
-    root.replaceChildren(...parts, ...strip, ...(foot ? [foot] : []));
-  });
-  root.append(...weather()); // until the host answers
-  ctx.requestSky();
-}
+// What the sleeping cloud says when there is no weather to draw.
+const ASLEEP = {
+  "no-home": ["Where is home?", "Set it in Settings → Sky to see the weather."],
+  loading: ["Looking outside…", ""],
+  offline: ["No forecast right now", "Trying again soon."],
+};
 
-/** Placeholder only: the real weather display is a later phase. */
-function weather() {
-  return [el("div", "title", "Weather"), el("div", "sub", "Coming later. Stargazing shows here from 6 PM.")];
+export function mount(root, ctx) {
+  let message = null;
+  let drawn = "";    // what is on screen; the same answer again must not restart its animations
+  let pic = null;    // the weather picture's box, while it is the weather's turn
+  let picKey = "";
+
+  function draw() {
+    const { answer, events, eventsRanOut } = message;
+    const key = JSON.stringify(message);
+    if (key !== drawn) {
+      drawn = key;
+      const isWeather = answer.mode === "weather";
+      root.classList.toggle("weather", isWeather);
+      // A full "yes" card only has room for the nearest event; the others for two.
+      const strip = eventStrip(events.slice(0, answer.status === "yes" ? 1 : 2), eventsRanOut);
+      if (isWeather) {
+        pic = el("div", "pic");
+        const below = el("div", "events");
+        below.append(...strip);
+        root.replaceChildren(pic, ...(strip.length ? [below] : []));
+        size.disconnect();
+        size.observe(pic);
+      } else {
+        pic = null;
+        size.disconnect();
+        const parts = evening(answer);
+        const foot = parts.at(-1).classList.contains("foot") ? parts.pop() : null;
+        root.replaceChildren(...parts, ...strip, ...(foot ? [foot] : []));
+      }
+      picKey = "";
+    }
+    if (pic) paint(answer);
+  }
+
+  /** The picture is drawn in real pixels, so it is redone when the widget's size or mood changes. */
+  function paint(answer) {
+    const w = pic.clientWidth, h = pic.clientHeight;
+    const key = `${w}x${h} ${ctx.mood}`;
+    if (w < 40 || h < 40 || key === picKey) return;
+    picKey = key;
+    pic.replaceChildren(answer.status === "ok" ? landscape(answer, ctx.mood, w, h) : sleeping(w, h, ...(ASLEEP[answer.status] ?? ASLEEP.offline)));
+    if (answer.preview) pic.append(el("span", "chip", "Preview"));
+  }
+
+  const size = new ResizeObserver(() => { if (pic) paint(message.answer); });
+  const show = (msg) => { message = msg; draw(); };
+  ctx.onSky(show);
+  ctx.onLookChange(() => { if (pic) paint(message.answer); });
+  show({ answer: { mode: "weather", status: "loading" }, events: [], eventsRanOut: false }); // until the host answers
+  ctx.requestSky();
 }
 
 function evening(d) {

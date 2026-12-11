@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace Backdrop.Host;
 
-/// <summary>Settings section "Stargazing": home, drive limits and own spots for the Sky widget.</summary>
+/// <summary>Settings section "Sky": home, drive limits, own spots and previews for the Sky widget.</summary>
 internal sealed partial class SettingsForm
 {
     private TextBox _skyHome = null!;
@@ -54,33 +54,42 @@ internal sealed partial class SettingsForm
         var layout = new TableLayoutPanel { ColumnCount = 1, AutoSize = true };
         layout.Controls.Add(grid);
         layout.Controls.Add(Hint("In Google Maps, right-click a place and click the numbers to copy them. Home is rounded to " +
-            "about 1 km and stays on this PC. It is sent once to OpenStreetMap's routing server to get the drive times, and " +
-            "again only if home or a spot changes. The weather service only ever gets the spots."));
+            "about 1 km and saved only on this PC. While the Sky widget is on, that rounded point goes to Open-Meteo once an " +
+            "hour for the weather (not from 6 to 10 PM), which keeps its request logs, with your IP address, for 90 days. It also " +
+            "goes once to OpenStreetMap's routing server for the drive times, and again only if home or a spot changes."));
         layout.Controls.Add(Heading("My spots"));
         layout.Controls.Add(spots);
         layout.Controls.Add(Heading("Drive from home"));
         layout.Controls.Add(new Label { Text = DriveList(sky), AutoSize = true, MaximumSize = new Size(540, 0) });
 
-        var previews = new FlowLayoutPanel { AutoSize = true, MaximumSize = new Size(560, 0) };
-        foreach (var (text, preview) in new (string, SkyPreview?)[]
-        {
-            ("Tonight at 7 PM", SkyPreview.Tonight), ("Sample: good", SkyPreview.SampleGood), ("Sample: bad", SkyPreview.SampleBad),
-            ("Sample: offline", SkyPreview.SampleOffline), ("Stop", null),
-        })
-        {
-            var button = new Button { Text = text, AutoSize = true };
-            button.Click += (_, _) => SkyPreviewRequested?.Invoke(this, preview);
-            previews.Controls.Add(button);
-        }
-
+        layout.Controls.Add(Heading("Preview the weather"));
+        layout.Controls.Add(Previews(
+            ("Rain later", SkyPreview.WeatherRainLater), ("Clear day", SkyPreview.WeatherClear), ("Rain", SkyPreview.WeatherRain),
+            ("Storm", SkyPreview.WeatherStorm), ("Snow", SkyPreview.WeatherSnow), ("Fog", SkyPreview.WeatherFog),
+            ("Wind", SkyPreview.WeatherWind), ("Clear night", SkyPreview.WeatherNight), ("Offline", SkyPreview.WeatherOffline), ("Stop", null)));
         layout.Controls.Add(Heading("Preview the evening view"));
-        layout.Controls.Add(previews);
+        layout.Controls.Add(Previews(
+            ("Tonight at 7 PM", SkyPreview.Tonight), ("Sample: good", SkyPreview.SampleGood), ("Sample: bad", SkyPreview.SampleBad),
+            ("Sample: offline", SkyPreview.SampleOffline), ("Stop", null)));
         layout.Controls.Add(Hint("Shows on the wallpaper for 5 minutes, with the saved settings. The Sky widget must be ticked " +
-            "under Wallpaper. Outside 6 to 11 PM it otherwise shows the weather placeholder."));
+            "under Wallpaper. It normally shows the stargazing answer from 6 to 10 PM and the weather the rest of the day."));
         layout.Controls.Add(Link("Weather data by Open-Meteo.com (CC BY 4.0)", "https://open-meteo.com/"));
         layout.Controls.Add(Link("Drive times: OSRM / FOSSGIS, © OpenStreetMap contributors", "https://www.openstreetmap.org/copyright"));
         layout.Controls.Add(Link("Wrong road? Fix the map", "https://www.openstreetmap.org/fixthemap"));
         return layout;
+
+        FlowLayoutPanel Previews(params (string Text, SkyPreview? Preview)[] items)
+        {
+            var panel = new FlowLayoutPanel { AutoSize = true, MaximumSize = new Size(560, 0) };
+            foreach (var (text, preview) in items)
+            {
+                var button = new Button { Text = text, AutoSize = true };
+                button.Click += (_, _) => SkyPreviewRequested?.Invoke(this, preview);
+                panel.Controls.Add(button);
+            }
+
+            return panel;
+        }
 
         static NumericUpDown Minutes(int value) => new() { Minimum = 10, Maximum = 300, Increment = 5, Value = Math.Clamp(value, 10, 300), Width = 90 };
 
@@ -155,7 +164,7 @@ internal sealed partial class SettingsForm
 
         bool Invalid(string what)
         {
-            MessageBox.Show(this, $"{what} in Stargazing needs a position like \"31.5, -97.1\" (latitude, longitude).",
+            MessageBox.Show(this, $"{what} in Sky needs a position like \"31.5, -97.1\" (latitude, longitude).",
                 "Backdrop", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return false;
         }

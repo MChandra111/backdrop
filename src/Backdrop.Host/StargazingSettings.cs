@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace Backdrop.Host;
 
-/// <summary>A spot the user added (Settings → Stargazing). Lives in config.json only.</summary>
+/// <summary>A spot the user added (Settings → Sky). Lives in config.json only.</summary>
 internal sealed class OwnSpot
 {
     public const int MaxNameLength = 40;
@@ -14,14 +14,14 @@ internal sealed class OwnSpot
 }
 
 /// <summary>
-/// Stargazing settings. Everything personal (home, own spots, drive times) stays in config.json: it must
+/// Stargazing settings; home also places the weather forecast. Everything personal (home, own spots, drive times) stays in config.json: it must
 /// never reach the repo, the log or the page (which only gets the chosen spot and its times).
 /// </summary>
 internal sealed class StargazingSettings
 {
     public const int MaxOwnSpots = 4;
     public const int Unreachable = 5999; // minutes: beyond any drive limit
-    private const int HomeDecimals = 2; // about 1 km: plenty for drive times, vaguer than an address
+    private const int HomeDecimals = 2; // about 1 km: plenty for drive times and weather, vaguer than an address
 
     public double? HomeLat { get; set; }
     public double? HomeLon { get; set; }

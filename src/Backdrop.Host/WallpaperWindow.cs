@@ -30,6 +30,7 @@ internal sealed class WallpaperWindow : Form
     private bool _pageLoaded;
     private bool _paused;
     private bool _powerSaver;
+    private object? _scene;          // last "scene" message (weather hints), re-sent after a reload
     private object? _look;           // last "look" message (mood + motion), re-sent after a reload
     private Color _pageBackground = Color.FromArgb(247, 236, 207); // pre-paint fill, follows the mood
     private int _pingCount;
@@ -191,6 +192,13 @@ internal sealed class WallpaperWindow : Form
             _controller.DefaultBackgroundColor = pageBackground;
         }
 
+        Post(message);
+    }
+
+    /// <summary>Weather hints behind the widgets: the page adds clouds, drops, … to its scene.</summary>
+    public void SetScene(object message)
+    {
+        _scene = message;
         Post(message);
     }
 
@@ -384,6 +392,11 @@ internal sealed class WallpaperWindow : Form
                 if (_look is not null)
                 {
                     Post(_look); // before the layout, so widgets mount with the right mood
+                }
+
+                if (_scene is not null)
+                {
+                    Post(_scene);
                 }
 
                 if (_layout is not null)

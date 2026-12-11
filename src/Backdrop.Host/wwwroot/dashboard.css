@@ -61,6 +61,13 @@ body, body[data-mood="sunroom"] {
   --hill-2: #7bbab0;
   --cloud: rgba(255, 255, 255, 0.75);
   --mote: #fff3b8;
+  --wx-cloud: #ffffff;
+  --wx-cloud-alpha: 0.55; /* weather hints: extra clouds, drops, mist */
+  --wx-rain-cloud: #9db0b0;
+  --wx-drop: #4f8f9c;
+  --wx-mist: rgba(255, 253, 245, 0.4);
+  --wx-snow-hill-1: #dcebe6;
+  --wx-snow-hill-2: #c3dcd6;
 }
 
 /* ------------------------------------------------------------------ tokens: Dusk */
@@ -101,6 +108,13 @@ body[data-mood="dusk"] {
   --hill-2: #0b2a2d;
   --cloud: rgba(255, 230, 190, 0.12);
   --mote: #ffe48a;                    /* fireflies */
+  --wx-cloud: #e6dcc0;
+  --wx-cloud-alpha: 0.14;
+  --wx-rain-cloud: #7d9f9f;
+  --wx-drop: #bfe3dd;
+  --wx-mist: rgba(200, 215, 200, 0.12);
+  --wx-snow-hill-1: #2f5a5c;
+  --wx-snow-hill-2: #274f52;
 }
 
 /* ------------------------------------------------------------------ motion switches
@@ -201,6 +215,34 @@ body[data-motion="still"] .mote, body:not([data-motion="lively"]) .mote:nth-of-t
   80% { opacity: 0.7; }
   100% { opacity: 0; transform: translate(var(--x), -220px); }
 }
+
+/* Weather hints (host message "scene", from the Sky widget's forecast): the same scene with a little
+   of the weather in it. Deliberately faint, no lightning. dashboard.js adds the pieces for the current
+   kind; body[data-weather] sets the rest. */
+#weather, #weather-front { position: absolute; inset: 0; }
+/* Solid colour + opacity on the whole: the cloud's overlapping puffs would show through otherwise. */
+#weather .cloud { animation-duration: 150s; background: var(--wx-cloud); opacity: var(--wx-cloud-alpha); }
+body[data-weather="rain"] #weather .cloud, body[data-weather="storm"] #weather .cloud { background: var(--wx-rain-cloud); }
+.sun { transition: opacity 3s; }
+body[data-weather="cloud"] .sun, body[data-weather="snow"] .sun, body[data-weather="fog"] .sun { opacity: 0.55; }
+body[data-weather="rain"] .sun { opacity: 0.45; }
+body[data-weather="storm"] .sun { opacity: 0.3; }
+body[data-weather="snow"] .hill.h1 { background: var(--wx-snow-hill-1); }
+body[data-weather="snow"] .hill.h2 { background: var(--wx-snow-hill-2); }
+/* One tiled layer a tile taller than the screen, slid down by exactly one tile: seamless, and only
+   the compositor works. */
+.wx-fall { position: absolute; inset: -480px 0 0; background-size: 480px 480px; opacity: 0.3; animation: wx-fall 5s linear infinite; will-change: transform; }
+body[data-weather="storm"] .wx-fall { animation-duration: 3.6s; opacity: 0.38; }
+.wx-fall.snow { animation-duration: 36s; opacity: 0.75; }
+body[data-mood="dusk"] .wx-fall { opacity: 0.2; }
+body[data-mood="dusk"] .wx-fall.snow { opacity: 0.4; }
+body[data-motion="still"] .wx-fall, body[data-motion="still"] .wx-gust { display: none; } /* frozen drops look like dirt */
+.wx-mist { position: absolute; left: -10%; width: 120%; height: 9vh; border-radius: 5vh; background: var(--wx-mist); filter: blur(28px); animation: wx-mist 40s ease-in-out infinite; will-change: transform; }
+.wx-gust { position: absolute; width: 220px; opacity: 0; animation: wx-gust 11s ease-in-out infinite; will-change: transform, opacity; }
+.wx-gust path { fill: none; stroke: var(--wx-cloud); stroke-width: 3; stroke-linecap: round; }
+@keyframes wx-fall { to { transform: translateY(480px); } }
+@keyframes wx-mist { 50% { transform: translateX(4vw); } }
+@keyframes wx-gust { 0% { transform: translateX(-120px); opacity: 0; } 25% { opacity: 1; } 55%, 100% { transform: translateX(260px); opacity: 0; } }
 
 /* One-shot ripple (ctx.ripple): a soft ring, scaled from 240px to cover the screen. */
 #fx { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }

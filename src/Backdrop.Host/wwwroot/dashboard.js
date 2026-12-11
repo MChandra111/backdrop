@@ -2,7 +2,7 @@
 // exporting mount(root, ctx)) into its own shadow root, positions it on a grid, and lets the user
 // move/resize widgets in "Edit layout" mode. No framework, no build step.
 //
-// Host → page messages: monitor, power, look, pong, layout, usage, prompt-result, folders, sky.
+// Host → page messages: monitor, power, look, pong, layout, usage, prompt-result, folders, sky, scene.
 // Page → host: ping, layout-save, alarm, sound, usage-request, prompt, folders-request, folder-open, sky-request.
 
 const webview = window.chrome?.webview;
@@ -75,6 +75,59 @@ function requestFolders() {
     scene.append(m);
   }
 })();
+
+/** The weather now, as faint hints behind the widgets: {kind, heavy, windy}; kind null = plain scene. */
+let weather = { kind: null, heavy: false, windy: false };
+
+function drawWeatherHints() {
+  const { kind, heavy, windy } = weather;
+  if (kind) document.body.dataset.weather = kind; else delete document.body.dataset.weather;
+  const pieces = [], front = [];
+  const add = (list, cls, style = {}) => {
+    const e = document.createElement("div");
+    e.className = cls;
+    Object.assign(e.style, style);
+    list.push(e);
+    return e;
+  };
+
+  // Extra clouds share one speed, so they keep their distance. Negative delay = already on its way.
+  const clouds = { cloud: 4, rain: 4, storm: 5, snow: 4, fog: 2 }[kind] ?? 0;
+  for (let i = 0; i < clouds; i++) {
+    add(pieces, "cloud", { top: `${6 + ((i * 11) % 23)}%`, width: `${200 + ((i * 70) % 130)}px`, animationDelay: `${-(150 / clouds) * i - 12}s` });
+  }
+  if (kind === "rain" || kind === "storm" || kind === "snow") {
+    const snow = kind === "snow";
+    add(front, snow ? "wx-fall snow" : "wx-fall", { backgroundImage: fallTile(snow, heavy) });
+  }
+  if (kind === "fog") {
+    for (let i = 0; i < 3; i++) add(front, "wx-mist", { top: `${52 + i * 14}%`, animationDelay: `${-i * 13}s` });
+  }
+  if (windy) {
+    for (let i = 0; i < 3; i++) {
+      add(pieces, "wx-gust", { left: `${12 + i * 30}%`, top: `${22 + ((i * 19) % 40)}%`, animationDelay: `${-i * 3.7}s` })
+        .innerHTML = '<svg viewBox="0 -24 80 52"><path d="M0 0H46a9 9 0 1 0-9-9M10 9H66a8 8 0 1 1-8 8"/></svg>';
+    }
+  }
+  document.getElementById("weather").replaceChildren(...pieces);
+  document.getElementById("weather-front").replaceChildren(...front);
+}
+
+/** A 480 px square of drops or flakes, evenly spread and seamless (see sky/weather.js, tile); the colour comes from the mood's token. */
+function fallTile(snow, heavy) {
+  const colour = getComputedStyle(document.body).getPropertyValue("--wx-drop").trim();
+  const rnd = (i) => { const v = Math.sin(i * 127.1 + 31.7) * 43758.5; return v - Math.floor(v); }; // fixed: same on every monitor
+  const count = snow ? 70 : heavy ? 84 : 52;
+  let shapes = "";
+  for (let i = 0; i < count; i++) {
+    const x = Math.round(8 + ((i + rnd(i)) / count) * 464), top = Math.round(((i * 0.618 + rnd(i + 99) * 0.1) % 1) * 480);
+    for (const y of top > 450 ? [top, top - 480] : [top]) {
+      shapes += snow ? `<circle cx="${x}" cy="${y + 5}" r="${(2 + rnd(i + 7) * 2).toFixed(1)}" fill="#fff"/>`
+        : `<path d="M${x} ${y + 2}l-4 18" stroke="${colour}" stroke-width="2.6" stroke-linecap="round"/>`;
+    }
+  }
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480">${shapes}</svg>`)}")`;
+}
 
 /** True when one-shot decorative effects may play (not at Still, not under battery saver). */
 const effectsOn = () => state.motion !== "still" && !state.powerSaver;
@@ -211,8 +264,8 @@ function makeContext(spec, entry) {
      *  requestFolders(), when the desktop comes to the front and after Settings is saved. */
     onFolders(fn) { entry.folderListeners.add(fn); },
     requestFolders,
-    /** Called with the host's {mode, status, …} (StargazingService.Payload) after requestSky(), on each
-     *  hourly evening update and when the desktop comes to the front. */
+    /** Called with the host's {answer: {mode, status, …}, events, eventsRanOut} (StargazingService.Payload)
+     *  after requestSky(), on each hourly update and when the desktop comes to the front. */
     onSky(fn) { entry.skyListeners.add(fn); },
     requestSky() { send({ type: "sky-request" }); },
     /** Open folder slot 1…5 in File Explorer (the host keeps the paths). */
@@ -388,6 +441,7 @@ webview?.addEventListener("message", (e) => {
       state.motion = motion;
       document.body.dataset.mood = mood;
       document.body.dataset.motion = motion;
+      if (weather.kind) drawWeatherHints(); // drop colour follows the mood
       for (const w of state.widgets.values()) {
         for (const fn of w.lookListeners) {
           try { fn({ mood, motion }); } catch (err) { console.error(err); }
@@ -421,6 +475,14 @@ webview?.addEventListener("message", (e) => {
         }
       }
       break;
+    case "scene": {
+      const next = { kind: typeof msg.kind === "string" ? msg.kind : null, heavy: !!msg.heavy, windy: !!msg.windy };
+      // The host repeats itself each time the desktop comes to the front; don't restart the clouds.
+      if (JSON.stringify(next) === JSON.stringify(weather)) break;
+      weather = next;
+      drawWeatherHints();
+      break;
+    }
     case "folders": {
       const items = Array.isArray(msg.items) ? msg.items : [];
       for (const w of state.widgets.values()) {

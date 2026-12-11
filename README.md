@@ -3,7 +3,7 @@
 **An interactive desktop wallpaper for Windows that doubles as a personal dashboard and an app usage limiter.**
 
 Backdrop replaces your static wallpaper with a live web page that renders *behind your desktop
-icons*: a clock, a Kanban board, a Pomodoro timer, an end-of-day wrap-up card, your screen time, folder shortcuts and good nights for stargazing, and it can limit or block apps
+icons*: a clock, a Kanban board, a Pomodoro timer, an end-of-day wrap-up card, your screen time, folder shortcuts, the weather as a picture and good nights for stargazing, and it can limit or block apps
 you want to spend less time in. You can click it like a normal page, it stays out of Alt-Tab and the taskbar, and it
 gets out of the way — pausing itself when a fullscreen app or game covers it.
 
@@ -58,12 +58,15 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
     with no card behind it and each movable on its own. A click opens the folder in File Explorer;
     a folder that can't be reached (unplugged drive, network share) shows greyed out. Folders are
     picked in Settings → Folders; the page only ever sends a slot number, never a path.
-  - **Sky** — from 6 to 11 PM a clear yes or no for a stargazing trip tonight, with the spot, the drive,
+  - **Sky** — from 6 to 10 PM a clear yes or no for a stargazing trip tonight, with the spot, the drive,
     the round trip with 30 minutes of stars, and when you'd be home; or the reason it's no (cloud, bright
-    moon, …). If it only gets good later, it says when to leave. The forecast updates hourly from 6 to 10 PM.
+    moon, …). If it only gets good later, it says when to leave. The forecast updates hourly from 6 to 9 PM.
     The nearest good spot wins unless a clearly darker one is only a little farther, and every trip must
     have you home by 12:15 AM. Add your own spots in
-    Settings → Stargazing. The rest of the day it is a placeholder for a weather display.
+    Settings → Sky. The rest of the day it shows the weather as a picture: the next 12 hours as one
+    landscape, left = now. Clouds, rain, snow, fog, wind and nightfall stand at the hour they come, the
+    hilltops follow the temperature, and the moon has its real phase. One number (the temperature now) and a
+    few hour labels are the only text. Updated hourly; without a fresh forecast a sleeping cloud shows instead.
     From a week ahead it also announces meteor showers, supermoons and planets at their brightest, with
     the best hours to look (a built-in list, renewed once a year).
 - **Text input for widgets** — keyboard input never reaches the wallpaper, so widgets ask the host
@@ -89,6 +92,8 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
   and fireflies); *Auto* switches by time of day. Rounded Nunito type (bundled, no network), 24px cards,
   pill buttons. All colours, fonts and sizes are CSS design tokens that every widget inherits;
   Settings, the pause dialog, the prompt and the block screen follow the mood (dark title bar at Dusk).
+- **Weather hints in the scene** — while the Sky widget shows the weather, the wallpaper's own scene picks
+  up a little of it: a few more clouds, faint drops, light snow, mist or gusts, and a dimmer sun.
 - **Motion levels** — Still, Gentle (default) or Lively, in Settings → Look. Ambient motion is CSS
   transform/opacity only (drawn by the GPU compositor), and all of it stops under battery saver and
   while a fullscreen app covers the monitor.
@@ -126,12 +131,13 @@ flowchart LR
         Input["DesktopInput<br/>low-level mouse hook"]
         Cfg["Config + widget catalog<br/>config.json · manifests"]
         Sky["StargazingService<br/>forecast · sun/moon · rules ·<br/>drive times (once)"]
+        Weather["WeatherService<br/>hourly forecast · picture per hour"]
         Settings["Settings window"]
         Look["Look<br/>mood (Auto by time) · motion"]
         WW["WallpaperWindow<br/>(one per monitor)<br/>DirectComposition visual"]
     end
 
-    Net["Open-Meteo (spots only)<br/>OSRM routing (once)"]
+    Net["Open-Meteo (spots; home ~1 km)<br/>OSRM routing (once)"]
 
     subgraph Page["WebView2 page (per monitor)"]
         Dash["dashboard.js<br/>scene · grid · edit layout"]
@@ -149,11 +155,13 @@ flowchart LR
     Ctx --> WW
     Ctx -- "folder-open (slot)" --> Folders
     Sky -- "tonight's answer" --> Ctx
+    Weather -- "weather picture" --> Sky
     Net --> Sky
+    Net --> Weather
     WW -- "SetParent" --> Worker
     Icons -. "clicks land here" .-> Input
     Input -- "SendMouseInput" --> WW
-    WW -- "layout · look · power · monitor · usage · prompt-result · folders · sky" --> Dash
+    WW -- "layout · look · power · monitor · usage · prompt-result · folders · sky · scene" --> Dash
     Dash -- "layout-save · alarm · sound · usage-request · prompt ·<br/>folders-request · folder-open · sky-request" --> WW
     Dash --> Widgets
 ```
@@ -164,9 +172,10 @@ flowchart LR
 - **One shared browser environment** — every monitor adds only a renderer process.
 - **Local-only** — content is served from disk via a virtual host (`https://backdrop.invalid/`);
   no telemetry, no network calls unless a feature needs them. Only the Sky widget uses the network, and only
-  once you enable it and set a home: Open-Meteo gets the coordinates of the spots (never home), and the
-  OpenStreetMap routing server gets home, rounded to about 1 km, once to look up drive times. Home and your
-  own spots stay in the local config file.
+  once you enable it and set a home. Home is rounded to about 1 km before it is saved, and that point goes to
+  Open-Meteo once an hour for the weather (not from 6 to 10 PM) and once to the OpenStreetMap routing server for
+  drive times. In the evening Open-Meteo gets the coordinates of the spots. It keeps request logs, including
+  the IP address, for 90 days. Home and your own spots are stored only in the local config file.
 - **No admin rights** required.
 
 Architectural decisions and their reasons are logged in [`docs/DECISIONS.md`](docs/DECISIONS.md).
@@ -213,9 +222,10 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   Enforcer.cs             escalation: notify → minimize → BlockOverlay; pause
   BreakNudge.cs           "take a break" nudge; held while a fullscreen app is in front
   Notifier.cs             Windows toasts (Start-menu shortcut identity), tray balloon fallback
-  SettingsForm*.cs        Wallpaper, Folders, Usage limits, Breaks, Stargazing and Look sections (side nav)
+  SettingsForm*.cs        Wallpaper, Folders, Usage limits, Breaks, Sky and Look sections (side nav)
   FolderShortcuts.cs      folder tiles: reachability check (with timeout), open in File Explorer
   StargazingService.cs    Sky widget: hourly forecast, retries, previews; rules in Stargazing.cs
+  WeatherService.cs       Sky widget by day: hourly forecast for home; rules and samples in Weather.cs
   SkyEvents.cs            meteor showers and other sky events (sky-events.json, one year at a time)
   SkyMath.cs              sun and moon positions, computed locally
   RouteLookup.cs          one-off drive times through a hidden WebView2 (the server needs TLS 1.3)
@@ -251,7 +261,8 @@ docs/                     roadmap, decisions log, progress notes
 | 8 | Windows toasts for every notification (calendar widget dropped for now) | ✅ Done |
 | 9 | Folder shortcuts: Photos / Music / Work tiles at the top left that open in File Explorer | ✅ Done |
 | 10 | Lighter Kanban ripple; synthesised sounds for Kanban done, Pomodoro phase ends and break reminders | ✅ Done |
-| 11 | Sky widget: good stargazing nights with spot, drive and home time; meteor showers and other sky events; weather placeholder by day | ✅ Done |
+| 11 | Sky widget: good stargazing nights with spot, drive and home time; meteor showers and other sky events | ✅ Done |
+| 12 | Weather as a picture: the next 12 hours as a landscape in the Sky widget, soft hints in the wallpaper scene | ✅ Done |
 | Z | Website limits via browser extension | Later |
 
 Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
