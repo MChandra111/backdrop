@@ -47,6 +47,7 @@ internal sealed class BackdropContext : ApplicationContext
     private readonly Notifier _notifier; // toasts (tray balloon fallback) for everything user-facing
     private readonly Sounds _sounds;     // short synthesised cues (Kanban done, Pomodoro, breaks)
     private readonly StargazingService _stargazing;
+    private readonly WeatherService _weather;
     private PauseBlockingForm? _pauseForm;
     private PromptForm? _prompt; // at most one widget text prompt at a time
     // Timer/countdown alarms requested by widgets, keyed by widget instance: each instance owns a
@@ -154,8 +155,10 @@ internal sealed class BackdropContext : ApplicationContext
             text => _notifier.Show(text, NotifyKind.Reminder, tag: "break", silent: _sounds.Enabled),
             () => _sounds.Play(Cue.Break));
         _tracker.AwayChanged += (_, at) => _breakNudge.SetAway(_tracker.Away, at);
+        _weather = new WeatherService(() => _config.Stargazing, () => _windows.Values.Any(ShowsSky));
         _stargazing = new StargazingService(() => _config.Stargazing,
-            () => _windows.Values.Any(ShowsSky), () => ConfigStore.Save(_config));
+            () => _windows.Values.Any(ShowsSky), () => ConfigStore.Save(_config), _weather.Picture);
+        _weather.Changed += (_, _) => PushSky();
         _stargazing.Changed += (_, _) => PushSky();
         OnForegroundWindowChanged();
 
@@ -471,6 +474,7 @@ internal sealed class BackdropContext : ApplicationContext
         window.SetPaused(_foreground.State.FullscreenMonitor == window.Monitor.Bounds);
         window.SetPowerSaver(BatterySaver);
         window.SetLook(_look.Message, Theme.PageBackground);
+        window.SetScene(SceneHints());
         _input.Enabled = _foreground.State.DesktopForeground;
     }
 
@@ -553,6 +557,7 @@ internal sealed class BackdropContext : ApplicationContext
                 case "sky-request":
                     // A Sky widget just mounted: answer now, and fetch if this hour's update is missing.
                     _stargazing.Update("widget");
+                    _weather.Update("widget");
                     break;
                 case "folder-open":
                     OpenFolder(msg.Source, msg.Root);
@@ -572,10 +577,19 @@ internal sealed class BackdropContext : ApplicationContext
     private bool ShowsSky(WallpaperWindow window) =>
         _config.FindLayout(window.Monitor.Id)?.Widgets.Any(p => p.WidgetId == "sky") == true;
 
-    /// <summary>{type:"sky"} to the pages that show the widget (StargazingService.Payload).</summary>
+    private object SceneHints() => _windows.Values.Any(ShowsSky) ? _stargazing.Scene() : WeatherPicture.NoScene;
+
+    /// <summary>{type:"sky"} to the pages that show the widget (StargazingService.Payload), and the
+    /// matching scene hints to every page, so all monitors share one weather. No widget, no hints.</summary>
     private void PushSky()
     {
         var targets = _windows.Values.Where(ShowsSky).ToList();
+        var scene = SceneHints();
+        foreach (var w in _windows.Values)
+        {
+            w.SetScene(scene);
+        }
+
         if (targets.Count == 0)
         {
             return;
@@ -841,6 +855,11 @@ internal sealed class BackdropContext : ApplicationContext
             if (skyChanged)
             {
                 _stargazing.SettingsChanged();
+                _weather.SettingsChanged();
+            }
+            else
+            {
+                PushSky(); // the widget may have been switched off: its scene hints go too
             }
         };
         _settings.SkyPreviewRequested += (_, preview) => _stargazing.SetPreview(preview);
@@ -940,6 +959,7 @@ internal sealed class BackdropContext : ApplicationContext
         _enforcer.Dispose();
         _breakNudge.Dispose();
         _stargazing.Dispose();
+        _weather.Dispose();
         _look.Dispose();
         _sounds.Dispose();
         foreach (var id in _alarms.Keys.ToList())

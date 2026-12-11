@@ -4,18 +4,27 @@ using Microsoft.Win32;
 
 namespace Backdrop.Host;
 
-/// <summary>Settings → Stargazing → Preview: shows the evening view at any time of day.</summary>
+/// <summary>Settings → Sky → Preview: shows an evening or a weather picture at any time of day.</summary>
 internal enum SkyPreview
 {
     Tonight,
     SampleGood,
     SampleBad,
     SampleOffline,
+    WeatherRainLater,
+    WeatherClear,
+    WeatherRain,
+    WeatherStorm,
+    WeatherSnow,
+    WeatherFog,
+    WeatherWind,
+    WeatherNight,
+    WeatherOffline,
 }
 
 /// <summary>
-/// Feeds the Sky widget. 18:00–23:00: "evening" (stargazing verdict), else "weather" (a placeholder
-/// for now). The forecast is fetched at 18, 19, 20, 21 and 22:00 by one one-shot timer, re-armed on
+/// Feeds the Sky widget. 18:00–23:00: "evening" (stargazing verdict), else "weather" (the picture from
+/// WeatherService). The spots' forecast is fetched at 18, 19, 20, 21 and 22:00 by one one-shot timer, re-armed on
 /// resume and clock changes; nothing is fetched while no monitor shows the widget or home isn't set.
 /// All members run on the UI thread.
 /// </summary>
@@ -28,6 +37,7 @@ internal sealed class StargazingService : IDisposable
     private readonly Func<StargazingSettings> _settings;
     private readonly Func<bool> _widgetShown;
     private readonly Action _saveConfig;
+    private readonly Func<WeatherPicture> _weather;
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromSeconds(20) };
     private readonly System.Windows.Forms.Timer _timer = new();
     private readonly System.Windows.Forms.Timer _retryTimer = new();
@@ -41,11 +51,13 @@ internal sealed class StargazingService : IDisposable
     private SkyPreview? _preview;
     private bool _disposed;
 
-    public StargazingService(Func<StargazingSettings> settings, Func<bool> widgetShown, Action saveConfig)
+    public StargazingService(Func<StargazingSettings> settings, Func<bool> widgetShown, Action saveConfig,
+        Func<WeatherPicture> weather)
     {
         _settings = settings;
         _widgetShown = widgetShown;
         _saveConfig = saveConfig;
+        _weather = weather;
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("Backdrop/1.0");
         _timer.Tick += (_, _) => Update("timer");
         _retryTimer.Tick += (_, _) =>
@@ -61,7 +73,8 @@ internal sealed class StargazingService : IDisposable
     /// <summary>There is something new to show: push <see cref="Payload"/> to the pages.</summary>
     public event EventHandler? Changed;
 
-    private static bool IsEvening(DateTimeOffset t) => t.Hour is >= FirstHour and < EndHour;
+    /// <summary>The stargazing hours: the widget is the evening view's, and no weather is fetched.</summary>
+    public static bool IsEvening(DateTimeOffset t) => t.Hour is >= FirstHour and < EndHour;
 
     /// <summary>The scheduled update the given evening moment belongs to (22:00 also covers 22–23).</summary>
     private static DateTimeOffset Slot(DateTimeOffset t) =>
@@ -270,7 +283,7 @@ internal sealed class StargazingService : IDisposable
         return new
         {
             type = "sky",
-            answer = Answer(),
+            answer = WeatherNow()?.Payload ?? Answer(),
             events = SkyEvents.Upcoming(now).Select(e => new
             {
                 name = e.Event.Name,
@@ -282,20 +295,27 @@ internal sealed class StargazingService : IDisposable
         };
     }
 
+    /// <summary>The weather hints in the wallpaper's own scene; none while the evening view is shown.</summary>
+    public object Scene() => WeatherNow()?.Scene ?? WeatherPicture.NoScene;
+
+    /// <summary>The weather picture if it is the weather's turn (or its preview), else null.</summary>
+    private WeatherPicture? WeatherNow()
+    {
+        var now = DateTimeOffset.Now;
+        return _preview is { } preview ? Weather.Sample(preview, now, Weather.RegionUsesFahrenheit)
+            : IsEvening(now) ? null
+            : _weather();
+    }
+
     /// <summary>
     /// The stargazing part, computed for this very moment ("leave now" means now) from the saved
-    /// forecast. mode "weather" | "evening"; evening has a status: no-home | no-spot | loading |
+    /// forecast. mode "evening" with a status: no-home | no-spot | loading |
     /// offline | yes | no. Holds only the suggested spot: never home, coordinates or the other spots.
     /// </summary>
     private object Answer()
     {
         var now = DateTimeOffset.Now;
         bool preview = _preview is not null;
-        if (!preview && !IsEvening(now))
-        {
-            return new { mode = "weather" };
-        }
-
         object Status(string status) => new { mode = "evening", preview, status };
         var sevenToday = new DateTimeOffset(now.Date.AddHours(19));
         if (_preview is SkyPreview.SampleGood or SkyPreview.SampleBad)
