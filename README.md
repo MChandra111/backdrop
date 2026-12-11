@@ -64,6 +64,8 @@ _Coming soon: Sunroom and Dusk on both monitors, edit-layout mode, Settings and 
     The nearest good spot wins unless a clearly darker one is only a little farther, and every trip must
     have you home by 12:15 AM. Add your own spots in
     Settings → Stargazing. The rest of the day it is a placeholder for a weather display.
+    From a week ahead it also announces meteor showers, supermoons and planets at their brightest, with
+    the best hours to look (a built-in list, renewed once a year).
 - **Text input for widgets** — keyboard input never reaches the wallpaper, so widgets ask the host
   for a small input dialog (`ctx.prompt`).
 - **Usage monitor** — per-app foreground time recorded locally to SQLite (executable names only,
@@ -214,6 +216,7 @@ src/Backdrop.Host/        WinForms host: tray, wallpaper windows, watchers, sett
   SettingsForm*.cs        Wallpaper, Folders, Usage limits, Breaks, Stargazing and Look sections (side nav)
   FolderShortcuts.cs      folder tiles: reachability check (with timeout), open in File Explorer
   StargazingService.cs    Sky widget: hourly forecast, retries, previews; rules in Stargazing.cs
+  SkyEvents.cs            meteor showers and other sky events (sky-events.json, one year at a time)
   SkyMath.cs              sun and moon positions, computed locally
   RouteLookup.cs          one-off drive times through a hidden WebView2 (the server needs TLS 1.3)
   Theme.cs                WinForms palette mirroring the CSS tokens, dark title bar
@@ -274,4 +277,5 @@ Details: [`docs/ROADMAP.md`](docs/ROADMAP.md).
 - [Weather data by Open-Meteo.com](https://open-meteo.com/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - Drive times: [OSRM](https://project-osrm.org/) server run by [FOSSGIS](https://routing.openstreetmap.de/about.html),
   © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) ([fix the map](https://www.openstreetmap.org/fixthemap))
+- Meteor shower dates and rates: [International Meteor Organization](https://www.imo.net/) calendars; planets: [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/)
 - Darkness of the built-in spots: [Light Pollution Atlas 2022](https://djlorenz.github.io/astronomy/lp2022/) by David Lorenz

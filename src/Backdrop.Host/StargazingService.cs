@@ -21,7 +21,7 @@ internal enum SkyPreview
 /// </summary>
 internal sealed class StargazingService : IDisposable
 {
-    private const int FirstHour = 18, LastFetchHour = 22, EndHour = 23;
+    private const int FirstHour = 18, LastFetchHour = 22, EndHour = 23, NightEndHour = SkyEvents.NightEndsHour;
     private static readonly TimeSpan s_maxAge = TimeSpan.FromHours(2);
     private static readonly int[] s_retryMinutes = [2, 10];
 
@@ -159,14 +159,15 @@ internal sealed class StargazingService : IDisposable
     }
 
     /// <summary>One one-shot timer to the next thing that changes: an hourly update, the end of the
-    /// evening, or tomorrow's start.</summary>
+    /// evening, or (for the sky events' day count) the end of the night at 07:00.</summary>
     private void ArmTimer(DateTimeOffset now)
     {
         _timer.Stop();
         var local = now.DateTime;
-        var next = local.Hour < FirstHour ? local.Date.AddHours(FirstHour)
+        var next = local.Hour < NightEndHour ? local.Date.AddHours(NightEndHour)
+            : local.Hour < FirstHour ? local.Date.AddHours(FirstHour)
             : local.Hour < EndHour ? local.Date.AddHours(local.Hour + 1)
-            : local.Date.AddDays(1).AddHours(FirstHour);
+            : local.Date.AddDays(1);
         // +2 s so the tick lands just past the hour, not a hair before it. Late after sleep is
         // fine: resume re-arms anyway.
         _timer.Interval = (int)Math.Clamp((next - local).TotalMilliseconds + 2000, 1000, int.MaxValue);
@@ -261,21 +262,41 @@ internal sealed class StargazingService : IDisposable
             Value("cloud_cover", i), Value("visibility", i), Value("wind_speed_10m", i), Value("precipitation", i))).ToList();
     }
 
+    /// <summary>{type:"sky", answer, events, eventsRanOut}: tonight's answer plus the sky events of the
+    /// next week, which show at any hour and don't need a home or the network.</summary>
+    public object Payload()
+    {
+        var now = DateTime.Now;
+        return new
+        {
+            type = "sky",
+            answer = Answer(),
+            events = SkyEvents.Upcoming(now).Select(e => new
+            {
+                name = e.Event.Name,
+                detail = e.Event.Detail,
+                night = e.Event.Night.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                daysLeft = e.DaysLeft,
+            }),
+            eventsRanOut = SkyEvents.RanOut(now),
+        };
+    }
+
     /// <summary>
-    /// The {type:"sky"} message, computed for this very moment ("leave now" means now) from the saved
+    /// The stargazing part, computed for this very moment ("leave now" means now) from the saved
     /// forecast. mode "weather" | "evening"; evening has a status: no-home | no-spot | loading |
     /// offline | yes | no. Holds only the suggested spot: never home, coordinates or the other spots.
     /// </summary>
-    public object Payload()
+    private object Answer()
     {
         var now = DateTimeOffset.Now;
         bool preview = _preview is not null;
         if (!preview && !IsEvening(now))
         {
-            return new { type = "sky", mode = "weather" };
+            return new { mode = "weather" };
         }
 
-        object Status(string status) => new { type = "sky", mode = "evening", preview, status };
+        object Status(string status) => new { mode = "evening", preview, status };
         var sevenToday = new DateTimeOffset(now.Date.AddHours(19));
         if (_preview is SkyPreview.SampleGood or SkyPreview.SampleBad)
         {
@@ -306,7 +327,6 @@ internal sealed class StargazingService : IDisposable
 
     private static object Describe(Trip trip, DateTimeOffset now, DateTimeOffset fetched, bool preview) => new
     {
-        type = "sky",
         mode = "evening",
         preview,
         status = trip.Good ? "yes" : trip.Issues.Contains(Issue.NoForecast) ? "offline" : "no",

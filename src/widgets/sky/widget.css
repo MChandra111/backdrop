@@ -10,4 +10,9 @@
 .fact { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .fact .label { color: var(--ink-2); }
 .fact .num { font-size: 18px; white-space: nowrap; }
+.event { margin-top: 6px; padding: 6px 12px; border-radius: var(--radius-sm); background: var(--accent-soft); }
+.event-head { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; font-weight: 800; }
+.event-name { overflow: hidden; text-overflow: ellipsis; }
+.when { color: var(--accent); }
+.event-detail { font-size: 13px; line-height: 1.3; color: var(--ink-2); }
 .foot { margin-top: auto; font-size: 13px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

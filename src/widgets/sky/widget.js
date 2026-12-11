@@ -1,6 +1,7 @@
 // Sky: from 18:00 to 23:00 a clear yes/no for a stargazing trip tonight; the rest of the day a
 // placeholder for the weather display (to be designed). The host does all the work (forecast, moon,
 // choice of spot, when to switch: StargazingService.cs) and posts a ready answer; this only draws it.
+// Below it, meteor showers and other sky events from a week ahead, at any hour.
 // No timers here: the host pushes on every change and whenever the desktop comes to the front.
 
 const ISSUES = {
@@ -22,8 +23,12 @@ const PLAIN = {
 };
 
 export function mount(root, ctx) {
-  ctx.onSky((data) => {
-    root.replaceChildren(...(data.mode === "evening" ? evening(data) : weather()));
+  ctx.onSky(({ answer, events, eventsRanOut }) => {
+    const parts = answer.mode === "evening" ? evening(answer) : weather();
+    // A full "yes" card only has room for the nearest event; the others for two.
+    const strip = eventStrip(events.slice(0, answer.status === "yes" ? 1 : 2), eventsRanOut);
+    const foot = parts.at(-1).classList.contains("foot") ? parts.pop() : null;
+    root.replaceChildren(...parts, ...strip, ...(foot ? [foot] : []));
   });
   root.append(...weather()); // until the host answers
   ctx.requestSky();
@@ -56,6 +61,25 @@ function evening(d) {
   );
   return [title, el("div", "verdict yes", d.leaveNow ? "Yes, go tonight" : `Yes, leave at ${clock(d.leaveAt)}`),
     el("div", "spot", d.spot), facts, foot(d)];
+}
+
+/** Meteor showers and other events of the next week (the host's list, SkyEvents.cs). */
+function eventStrip(events, ranOut) {
+  if (ranOut) return [el("div", "event sub", "The sky events list needs next year's dates.")];
+  return events.map((e) => {
+    const row = el("div", "event");
+    const head = el("div", "event-head");
+    head.append(el("span", "event-name", e.name), el("span", "when", when(e)));
+    row.append(head, el("div", "event-detail", e.detail));
+    return row;
+  });
+}
+
+function when(e) {
+  if (e.daysLeft === 0) return "Tonight";
+  if (e.daysLeft === 1) return "Tomorrow night";
+  const [y, m, d] = e.night.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 
 /** Cloud, moon and the forecast's own time: an older forecast shows as what it is. */

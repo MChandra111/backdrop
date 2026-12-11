@@ -146,8 +146,11 @@ A clear yes/no for a stargazing trip, 18:00–23:00; a weather placeholder the r
 - [x] Drive times looked up once from OpenStreetMap's OSRM server and kept in config.json; estimate as fallback
 - [x] Settings → Stargazing: home (rounded to ~1 km, local only), drive limits, own spots, previews
 - [x] Sky widget: evening view + plain weather placeholder (off by default)
+- [x] Sky events (owner's request): meteor showers, supermoons, planets at their brightest and one planet
+      pairing, 2026-12-10 to 2027-12-13, on the widget from a week ahead at any hour (`sky-events.json`)
 - [ ] Owner confirms on screen (Settings, previews, a real evening, switch to the placeholder)
 
+Every December: replace the dates in `sky-events.json` (the widget says so once the list has run out).
 Weather display: to be designed with the owner in a later phase (same widget, `mode: "weather"`).
 
 <!-- The owner has more phases to add between here and Phase Z. -->
